@@ -80,6 +80,8 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('staff-management', fn (Request $request): Limit => Limit::perMinute(20)
             ->by('staff-management:'.$request->user('web')?->id.'|'.$request->ip()));
+        RateLimiter::for('staff-workflows', fn (Request $request): Limit => Limit::perMinute(20)
+            ->by('staff-workflows:'.$request->user('web')?->id.'|'.$request->ip()));
 
         RateLimiter::for('staff-recovery', fn (Request $request): array => [
             Limit::perMinute(10)->by('staff-recovery-ip:'.$request->ip()),

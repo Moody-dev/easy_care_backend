@@ -20,7 +20,7 @@
     ],
     "info": {
         "name": "EasyCare API Reference",
-        "_postman_id": "5d1c000e-19ac-43a4-b61a-11c44fe1a744",
+        "_postman_id": "fba84310-abc3-4799-b012-42c46c645b9b",
         "description": "# Frontend integration guide\n\nThis is the Laravel API reference for the shared Railway testing environment. All endpoint paths below include `\/api\/v1`; do not add that prefix twice. Set the Postman `baseUrl` to the server origin, without `\/api\/v1`. The hospital installation continues to use Laravel and MySQL. Supabase is the temporary testing database; frontend clients call Laravel rather than Supabase tables.\n\n## Session login and CSRF\n\nAuthentication uses a staff session cookie, not a bearer token or Supabase Auth. Obtain an authorized test account from the backend team; there is no public signup. Documentation access does not grant API access.\n\n1. Send `GET \/api\/v1\/auth\/csrf-token`. Retain its cookies and the `data.csrf_token` value.\n2. Send `POST \/api\/v1\/auth\/login` with JSON `{\"email_or_username\":\"YOUR_TEST_USERNAME\",\"password\":\"YOUR_TEST_PASSWORD\"}` and header `X-CSRF-TOKEN` containing the bootstrap token. Send the same session cookies.\n3. Login rotates the session and returns a fresh `data.csrf_token`. Replace the saved token and retain the updated cookie. `GET \/api\/v1\/auth\/me` restores the current user, roles, effective permissions and session information.\n4. Send the latest CSRF token and cookies with every POST, PUT, PATCH or DELETE. Send `Accept: application\/json`; JSON requests also use `Content-Type: application\/json`.\n5. `POST \/api\/v1\/auth\/logout` signs out and returns 204 with no body. On 401\/419, restore the session or repeat login rather than retrying a write blindly.\n\nIn browser code use `credentials: \"include\"`. The deployed session cookie is Secure, HttpOnly and SameSite=Lax. The planned Vercel frontend proxy must forward the request cookies, CSRF headers, response Set-Cookie headers and appropriate cookie attributes for its same-origin route. Direct cross-site browser login from Vercel to Railway needs a separately reviewed cookie setup; permissive CORS alone does not enable it. Frontend integration remains the frontend team's work.\n\nIn Postman keep the cookie jar enabled. Import `collection.json`; the collection captures `data.csrf_token` from bootstrap\/login\/session responses into its `csrf_token` variable. Supply your own test credentials in the login request. No working credentials are included in the downloads.\n\n## Permissions and visibility\n\nEach endpoint lists its route permission checks. Staff need active accounts and explicit grants; administrator or department membership does not automatically grant patient, clinical, stock, billing or reporting access. Restricted or merged records, clinician assignment, store membership and workflow state can further limit access. An options response describes supported choices; it does not grant permission to save them. A 404 can conceal an inaccessible record.\n\n## Writes, versions and retries\n\n### Reserved registration numbers\n\nRead `GET \/api\/v1\/patients\/options` first. Private uses `PVT` and Walk-in uses `WLK`; their `numbering_mode` is `reservation_required`. Other categories retain `staff_entered` numbering until their formats are confirmed.\n\nFor Private\/Walk-in, send `POST \/api\/v1\/patients\/number-reservations` with `{\"category_id\":1}` using the selected category's actual ID, session cookies, CSRF and an `Idempotency-Key`. Staff need both patient-view and patient-create permissions. Display the returned `data.mrn` in a read-only field and retain `data.number_reservation_token`. Retrying the same reservation key returns the same number and token; changing category needs a new reservation intent\/key. IDs in examples are synthetic.\n\nSubmit the token with the registration demographics to `POST \/api\/v1\/patients`, using a separate registration idempotency key. Omit `mrn` or echo the reserved value exactly. The backend verifies the category and staff ownership, creates the patient and consumes the reservation atomically. If the save fails, the reservation remains available to that staff member. If the response is lost, retry the original registration key and payload; do not create a new registration intent for the consumed token.\n\nEach prefix advances independently (`PVT-01`, `PVT-02`, ...; `WLK-01`, `WLK-02`, ...). Counters start above matching existing and retired identifiers. Numbers are retained without automatic expiry\/reuse, so abandoning or switching a form can leave gaps; a gap is not an extra patient. Reservations belong to the requesting staff account, not a browser tab or patient record. Do not share tokens across staff accounts. Existing patient numbers are unchanged, and demographic editing cannot change them. The frontend team implements the read-only field and these requests; this backend change does not alter its screens.\n\n### Command submission\n\nEndpoints marked as commands require `Idempotency-Key`: 16\u2013128 characters, starting with a letter\/digit and containing letters, digits, dots, colons, underscores or hyphens. Generate a UUID for each new intent and set the Postman `idempotency_key` variable before sending it. If the response is lost, retry the identical method, path, payload and key as the same staff member. Do not automatically generate a new key on every retry. Changed payloads require a new intent; old keys expire and are not permanent business identifiers.\n\nSupply the latest saved `version`, related record versions, `workflow_version`, `account_version` or `expected_version` fields required by that particular endpoint. A conflict requires refreshing the affected records before resubmitting an intentional change. Never guess versions or increment them client-side. The `Idempotency-Replayed` response header indicates a retained command replay; current permissions and visibility still apply.\n\nPassword confirmation uses `current_password` where required. Approval routes may require a different authorized staff member; a visible button is not authorization. Clinical templates, diagnostic schemas and tariffs are versioned. Load published options\/forms before constructing the related payload. Signed and posted records retain their originals; use supported correction workflows.\n\n## Responses and data formats\n\nRead each endpoint's request schema and examples. Examples are synthetic and are not hospital policy, stock, medication recommendations, prices or real records. Error examples show the common envelope; not every failure is possible in every workflow. Success examples are included only where explicitly documented, rather than invented from live records.\n\nErrors use `{\"message\":\"...\",\"code\":\"...\"}`; validation errors add an `errors` map of field names to message arrays. Common statuses are 401 (sign in), 403 (permission\/workflow), 404 (missing or hidden), 409 (state\/version conflict), 419 (session\/CSRF), 422 (invalid fields), 429 (rate limit; honor `Retry-After`), and 503 (temporarily unavailable). Conflict codes can be more specific than `conflict`.\n\nPaginated resources provide `data`, `links` and `meta`; some billing, stock and reporting endpoints return Laravel's direct paginator shape instead. Follow the returned links rather than assuming every list has the same wrapper. Supply supported `page` and `per_page` query fields; ordinary defaults are 25 and a maximum of 100 unless the endpoint says otherwise.\n\nUse ISO 8601 timestamps with an explicit UTC offset where requested. Hospital business-day rules use Africa\/Lagos. Send exact decimal quantities and money as strings where the schema requires strings; do not use floating-point calculations for prices or balances. NGN transaction totals are stored as exact kobo. Physical POS\/cash\/bank payments happen outside the platform; the API records their details and confirmations.\n\nUploads use multipart\/form-data with the endpoint's file field; let the browser\/client generate the multipart boundary. Protected files remain permission controlled. Report exports are private, expiring saved artifacts and may become unavailable if source access or versions change. Do not assume a download URL is public or permanent.\n\n## Frontend connection sequence\n\nStart with health, CSRF, login, session restore and logout. Then implement options, lists, details and paginated search before writes. Handle validation messages and permission denials, then add idempotency, version conflicts and workflow approvals. Verify the session proxy and each module using authorized synthetic test data. This reference does not change any frontend code or connect its dummy screens.\n",
         "schema": "https:\/\/schema.getpostman.com\/json\/collection\/v2.1.0\/collection.json"
     },
@@ -356,7 +356,7 @@
                             "query": [
                                 {
                                     "key": "kind",
-                                    "value": "entry",
+                                    "value": "prescription",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -391,7 +391,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/patients\/:patient\/history?kind=entry&status=signed&encounter_id=1&include_superseded=&page=22&per_page=7",
+                            "raw": "{{baseUrl}}\/api\/v1\/patients\/:patient\/history?kind=prescription&status=signed&encounter_id=1&include_superseded=&page=22&per_page=7",
                             "variable": [
                                 {
                                     "id": "patient",
@@ -444,7 +444,7 @@
                                 {
                                     "id": "patient_id",
                                     "key": "patient_id",
-                                    "value": "architecto",
+                                    "value": 16,
                                     "description": "The ID of the patient."
                                 }
                             ]
@@ -492,7 +492,7 @@
                                 {
                                     "id": "patient_id",
                                     "key": "patient_id",
-                                    "value": "architecto",
+                                    "value": 16,
                                     "description": "The ID of the patient."
                                 }
                             ]
@@ -540,7 +540,7 @@
                                 {
                                     "id": "patient_id",
                                     "key": "patient_id",
-                                    "value": "architecto",
+                                    "value": 16,
                                     "description": "The ID of the patient."
                                 }
                             ]
@@ -588,7 +588,7 @@
                                 {
                                     "id": "patient_id",
                                     "key": "patient_id",
-                                    "value": "architecto",
+                                    "value": 16,
                                     "description": "The ID of the patient."
                                 }
                             ]
@@ -636,7 +636,7 @@
                                 {
                                     "id": "patient_id",
                                     "key": "patient_id",
-                                    "value": "architecto",
+                                    "value": 16,
                                     "description": "The ID of the patient."
                                 }
                             ]
@@ -711,7 +711,7 @@
                                 {
                                     "id": "patient",
                                     "key": "patient",
-                                    "value": "3642559314232",
+                                    "value": 3642559314232,
                                     "description": "The patient."
                                 },
                                 {
@@ -792,7 +792,7 @@
                                 {
                                     "id": "patient",
                                     "key": "patient",
-                                    "value": "3642559314232",
+                                    "value": 3642559314232,
                                     "description": "The patient."
                                 }
                             ]
@@ -867,7 +867,7 @@
                                 {
                                     "id": "patient",
                                     "key": "patient",
-                                    "value": "3642559314232",
+                                    "value": 3642559314232,
                                     "description": "The patient."
                                 }
                             ]
@@ -942,7 +942,7 @@
                                 {
                                     "id": "patient",
                                     "key": "patient",
-                                    "value": "3642559314232",
+                                    "value": 3642559314232,
                                     "description": "The patient."
                                 }
                             ]
@@ -1017,7 +1017,7 @@
                                 {
                                     "id": "patient",
                                     "key": "patient",
-                                    "value": "3642559314232",
+                                    "value": 3642559314232,
                                     "description": "The patient."
                                 }
                             ]
@@ -1092,7 +1092,7 @@
                                 {
                                     "id": "patient",
                                     "key": "patient",
-                                    "value": "3642559314232",
+                                    "value": 3642559314232,
                                     "description": "The patient."
                                 },
                                 {
@@ -1173,7 +1173,7 @@
                                 {
                                     "id": "patient",
                                     "key": "patient",
-                                    "value": "3642559314232",
+                                    "value": 3642559314232,
                                     "description": "The patient."
                                 },
                                 {
@@ -1254,7 +1254,7 @@
                                 {
                                     "id": "patient",
                                     "key": "patient",
-                                    "value": "3642559314232",
+                                    "value": 3642559314232,
                                     "description": "The patient."
                                 },
                                 {
@@ -1474,7 +1474,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"first_name\":\"b\",\"last_name\":\"n\",\"date_of_birth\":\"2022-12-16\",\"phone\":\"+3642559314$\\\/D\",\"exclude_id\":23}"
+                            "raw": "{\"first_name\":\"b\",\"last_name\":\"n\",\"date_of_birth\":\"2023-01-10\",\"phone\":\"+3642559314$\\\/D\",\"exclude_id\":23}"
                         },
                         "description": "Route name: api.v1.patients.duplicates.\n\nRequired permission checks: patients.view. Record visibility and workflow restrictions also apply."
                     },
@@ -1539,7 +1539,7 @@
                                 {
                                     "key": "insurance_member_number",
                                     "value": "SYN-MEMBER-1",
-                                    "description": "Exact, case-insensitive match against a recorded HMO member number, including historical coverage. Requires patients.view, billing.view and hmo.view. Matching does not verify current eligibility. Must not be greater than 128 characters.",
+                                    "description": "Exact, case-insensitive match against an HMO member number from pending registration intake or recorded coverage, including historical coverage. Requires patients.view, billing.view and hmo.view. Matching does not verify current eligibility. Must not be greater than 128 characters.",
                                     "disabled": false
                                 },
                                 {
@@ -1550,7 +1550,7 @@
                                 },
                                 {
                                     "key": "date_of_birth",
-                                    "value": "2022-12-14",
+                                    "value": "2023-01-10",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date before or equal to today.",
                                     "disabled": false
                                 },
@@ -1573,7 +1573,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/patients?q=b&mrn=n&insurance_member_number=SYN-MEMBER-1&category_id=67&date_of_birth=2022-12-19&sort=last_name&page=22&per_page=7"
+                            "raw": "{{baseUrl}}\/api\/v1\/patients?q=b&mrn=n&insurance_member_number=SYN-MEMBER-1&category_id=67&date_of_birth=2023-01-10&sort=-created_at&page=22&per_page=7"
                         },
                         "method": "GET",
                         "header": [
@@ -1624,7 +1624,7 @@
                                 {
                                     "id": "id",
                                     "key": "id",
-                                    "value": "architecto",
+                                    "value": 16,
                                     "description": "The ID of the patient."
                                 }
                             ]
@@ -1696,7 +1696,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"mrn\":\"b\",\"number_reservation_token\":\"f6e239b134858664042a6fa39089ca56fc04d15a35adcd6b5d54b8d164586b17$\\\/D\",\"first_name\":\"o\",\"last_name\":\"q\",\"middle_name\":\"i\",\"sex\":\"t\",\"date_of_birth\":\"2022-12-16\",\"dob_estimated\":false,\"email\":\"zbailey@example.net\",\"phone\":\"+3642559314$\\\/D\",\"marital_status\":\"k\",\"religion\":\"h\",\"occupation\":\"w\",\"state_of_origin\":\"a\",\"address\":\"y\",\"category_id\":73,\"contacts\":[{\"name\":\"n\",\"relationship\":\"g\",\"phone\":\"+3642559314$\\\/D\"}],\"acknowledged_duplicate_ids\":[16]}"
+                            "raw": "{\"mrn\":\"b\",\"number_reservation_token\":\"f6e239b134858664042a6fa39089ca56fc04d15a35adcd6b5d54b8d164586b17$\\\/D\",\"first_name\":\"o\",\"last_name\":\"q\",\"middle_name\":\"i\",\"sex\":\"t\",\"date_of_birth\":\"2023-01-10\",\"dob_estimated\":true,\"email\":\"zbailey@example.net\",\"phone\":\"+3642559314$\\\/D\",\"marital_status\":\"k\",\"religion\":\"h\",\"occupation\":\"w\",\"state_of_origin\":\"a\",\"address\":\"y\",\"category_id\":73,\"insurance\":{\"plan_id\":8,\"member_number\":\"m\"},\"contacts\":[{\"name\":\"n\",\"relationship\":\"g\",\"phone\":\"+3642559314$\\\/D\"}],\"acknowledged_duplicate_ids\":[16]}"
                         },
                         "description": "Route name: api.v1.patients.store.\n\nRequired permission checks: patients.view, patients.create. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -1757,7 +1757,7 @@
                                 {
                                     "id": "id",
                                     "key": "id",
-                                    "value": "architecto",
+                                    "value": 16,
                                     "description": "The ID of the patient."
                                 }
                             ]
@@ -1783,7 +1783,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"first_name\":\"b\",\"last_name\":\"n\",\"middle_name\":\"g\",\"sex\":\"z\",\"date_of_birth\":\"2022-12-14\",\"dob_estimated\":true,\"email\":\"zbailey@example.net\",\"phone\":\"+3642559314$\\\/D\",\"marital_status\":\"k\",\"religion\":\"h\",\"occupation\":\"w\",\"state_of_origin\":\"a\",\"address\":\"y\",\"contacts\":[{\"name\":\"g\",\"relationship\":\"z\",\"phone\":\"+3642559314$\\\/D\"}],\"acknowledged_duplicate_ids\":[16],\"version\":22}"
+                            "raw": "{\"first_name\":\"b\",\"last_name\":\"n\",\"middle_name\":\"g\",\"sex\":\"z\",\"date_of_birth\":\"2023-01-10\",\"dob_estimated\":false,\"email\":\"zbailey@example.net\",\"phone\":\"+3642559314$\\\/D\",\"marital_status\":\"k\",\"religion\":\"h\",\"occupation\":\"w\",\"state_of_origin\":\"a\",\"address\":\"y\",\"contacts\":[{\"name\":\"g\",\"relationship\":\"z\",\"phone\":\"+3642559314$\\\/D\"}],\"acknowledged_duplicate_ids\":[16],\"version\":22}"
                         },
                         "description": "Route name: api.v1.patients.update.\n\nRequired permission checks: patients.view, patients.update. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -1980,7 +1980,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "cancelled",
+                                    "value": "attended",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -1998,19 +1998,19 @@
                                 },
                                 {
                                     "key": "from_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "sort",
-                                    "value": "created_at",
+                                    "value": "starts_at",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -2027,7 +2027,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/appointments\/clinicians?q=b&status=cancelled&doctor_id=22&patient_id=7&from_date=2026-11-20&to_date=2026-11-20&sort=created_at&page=16&per_page=17"
+                            "raw": "{{baseUrl}}\/api\/v1\/appointments\/clinicians?q=b&status=attended&doctor_id=22&patient_id=7&from_date=2026-12-16&to_date=2026-12-16&sort=starts_at&page=16&per_page=17"
                         },
                         "method": "GET",
                         "header": [
@@ -2081,7 +2081,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "booked",
+                                    "value": "cancelled",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -2099,19 +2099,19 @@
                                 },
                                 {
                                     "key": "from_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "sort",
-                                    "value": "-created_at",
+                                    "value": "-starts_at",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -2128,7 +2128,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/appointments?q=b&status=booked&doctor_id=22&patient_id=7&from_date=2026-11-20&to_date=2026-11-20&sort=-created_at&page=16&per_page=17"
+                            "raw": "{{baseUrl}}\/api\/v1\/appointments?q=b&status=cancelled&doctor_id=22&patient_id=7&from_date=2026-12-16&to_date=2026-12-16&sort=-starts_at&page=16&per_page=17"
                         },
                         "method": "GET",
                         "header": [
@@ -2236,7 +2236,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "no_show",
+                                    "value": "attended",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -2254,19 +2254,19 @@
                                 },
                                 {
                                     "key": "from_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "sort",
-                                    "value": "-created_at",
+                                    "value": "-starts_at",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -2283,7 +2283,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/appointments\/:appointment\/history?q=b&status=no_show&doctor_id=22&patient_id=7&from_date=2026-11-20&to_date=2026-11-20&sort=-created_at&page=16&per_page=17",
+                            "raw": "{{baseUrl}}\/api\/v1\/appointments\/:appointment\/history?q=b&status=attended&doctor_id=22&patient_id=7&from_date=2026-12-16&to_date=2026-12-16&sort=-starts_at&page=16&per_page=17",
                             "variable": [
                                 {
                                     "id": "appointment",
@@ -2354,7 +2354,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"first_name\":\"b\",\"last_name\":\"n\",\"phone\":\"+3642559314$\\\/D\",\"starts_at\":\"architecto\",\"ends_at\":\"architecto\",\"booking_channel\":\"Social Media\",\"visit_type\":\"Routine Check-Up\",\"specialist_name\":\"n\",\"specialist_email\":\"ashly64@example.com\",\"patient_id\":1,\"doctor_id\":1,\"follow_up_of_id\":5}"
+                            "raw": "{\"first_name\":\"b\",\"last_name\":\"n\",\"phone\":\"+3642559314$\\\/D\",\"starts_at\":\"architecto\",\"ends_at\":\"architecto\",\"booking_channel\":\"Referral\",\"visit_type\":\"Family Planning\",\"specialist_name\":\"n\",\"specialist_email\":\"ashly64@example.com\",\"patient_id\":1,\"doctor_id\":1,\"follow_up_of_id\":5}"
                         },
                         "description": "Route name: api.v1.appointments.store.\n\nRequired permission checks: appointments.view, appointments.create. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -2441,7 +2441,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"first_name\":\"b\",\"last_name\":\"n\",\"phone\":\"+3642559314$\\\/D\",\"starts_at\":\"architecto\",\"ends_at\":\"architecto\",\"booking_channel\":\"Walk-In\",\"visit_type\":\"Family Planning\",\"specialist_name\":\"n\",\"specialist_email\":\"ashly64@example.com\",\"doctor_id\":1,\"version\":1,\"reason\":\"l\"}"
+                            "raw": "{\"first_name\":\"b\",\"last_name\":\"n\",\"phone\":\"+3642559314$\\\/D\",\"starts_at\":\"architecto\",\"ends_at\":\"architecto\",\"booking_channel\":\"Social Media\",\"visit_type\":\"Emergency Care Visit\",\"specialist_name\":\"n\",\"specialist_email\":\"ashly64@example.com\",\"doctor_id\":1,\"version\":1,\"reason\":\"l\"}"
                         },
                         "description": "Route name: api.v1.appointments.update.\n\nRequired permission checks: appointments.view, appointments.update. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -2812,13 +2812,13 @@
                                 },
                                 {
                                     "key": "from_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
@@ -2841,7 +2841,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/encounters\/clinicians?q=b&status=cancelled&doctor_id=22&patient_id=7&from_date=2026-11-20&to_date=2026-11-20&sort=-starts_at&page=16&per_page=17"
+                            "raw": "{{baseUrl}}\/api\/v1\/encounters\/clinicians?q=b&status=cancelled&doctor_id=22&patient_id=7&from_date=2026-12-16&to_date=2026-12-16&sort=-starts_at&page=16&per_page=17"
                         },
                         "method": "GET",
                         "header": [
@@ -2889,13 +2889,13 @@
                             "query": [
                                 {
                                     "key": "status",
-                                    "value": "cancelled",
+                                    "value": "in_progress",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "queue",
-                                    "value": "unassigned",
+                                    "value": "waiting",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -2913,19 +2913,19 @@
                                 },
                                 {
                                     "key": "care_setting",
-                                    "value": "IPD",
+                                    "value": "EMERGENCY",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "from_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
@@ -2942,7 +2942,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/encounters?status=cancelled&queue=unassigned&doctor_id=1&patient_id=22&care_setting=IPD&from_date=2026-11-20&to_date=2026-11-20&page=7&per_page=16"
+                            "raw": "{{baseUrl}}\/api\/v1\/encounters?status=in_progress&queue=waiting&doctor_id=1&patient_id=22&care_setting=EMERGENCY&from_date=2026-12-16&to_date=2026-12-16&page=7&per_page=16"
                         },
                         "method": "GET",
                         "header": [
@@ -3044,13 +3044,13 @@
                             "query": [
                                 {
                                     "key": "status",
-                                    "value": "open",
+                                    "value": "closed",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "queue",
-                                    "value": "in_progress",
+                                    "value": "waiting",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -3068,19 +3068,19 @@
                                 },
                                 {
                                     "key": "care_setting",
-                                    "value": "IPD",
+                                    "value": "EMERGENCY",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "from_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
@@ -3097,7 +3097,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/encounters\/:encounter\/history?status=open&queue=in_progress&doctor_id=1&patient_id=22&care_setting=IPD&from_date=2026-11-20&to_date=2026-11-20&page=7&per_page=16",
+                            "raw": "{{baseUrl}}\/api\/v1\/encounters\/:encounter\/history?status=closed&queue=waiting&doctor_id=1&patient_id=22&care_setting=EMERGENCY&from_date=2026-12-16&to_date=2026-12-16&page=7&per_page=16",
                             "variable": [
                                 {
                                     "id": "encounter",
@@ -3147,13 +3147,13 @@
                             "query": [
                                 {
                                     "key": "status",
-                                    "value": "cancelled",
+                                    "value": "in_progress",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "queue",
-                                    "value": "unassigned",
+                                    "value": "in_progress",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -3177,13 +3177,13 @@
                                 },
                                 {
                                     "key": "from_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
@@ -3200,7 +3200,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/encounters\/:encounter\/assignments?status=cancelled&queue=unassigned&doctor_id=1&patient_id=22&care_setting=OPD&from_date=2026-11-20&to_date=2026-11-20&page=7&per_page=16",
+                            "raw": "{{baseUrl}}\/api\/v1\/encounters\/:encounter\/assignments?status=in_progress&queue=in_progress&doctor_id=1&patient_id=22&care_setting=OPD&from_date=2026-12-16&to_date=2026-12-16&page=7&per_page=16",
                             "variable": [
                                 {
                                     "id": "encounter",
@@ -3271,7 +3271,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"patient_id\":1,\"patient_version\":22,\"identity_verified\":true,\"care_setting\":\"IPD\",\"visit_type\":\"Emergency Care Visit\"}"
+                            "raw": "{\"patient_id\":1,\"patient_version\":22,\"identity_verified\":true,\"care_setting\":\"IPD\",\"visit_type\":\"Family Planning\"}"
                         },
                         "description": "Route name: api.v1.encounters.store.\n\nRequired permission checks: encounters.view, patients.view, encounters.arrive, encounters.view_any. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -3358,7 +3358,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"version\":1,\"reason\":\"n\",\"doctor_id\":7,\"consultation_type\":\"Antenatal Care\"}"
+                            "raw": "{\"version\":1,\"reason\":\"n\",\"doctor_id\":7,\"consultation_type\":\"Routine Check-Up\"}"
                         },
                         "description": "Route name: api.v1.encounters.assign.\n\nRequired permission checks: encounters.view, patients.view, encounters.assign. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -3439,7 +3439,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"version\":1,\"reason\":\"n\",\"doctor_id\":7,\"consultation_type\":\"Immunization\",\"assignment_id\":16,\"assignment_version\":17}"
+                            "raw": "{\"version\":1,\"reason\":\"n\",\"doctor_id\":7,\"consultation_type\":\"Telehealth Session\",\"assignment_id\":16,\"assignment_version\":17}"
                         },
                         "description": "Route name: api.v1.encounters.reassign.\n\nRequired permission checks: encounters.view, patients.view, encounters.assign. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -3826,7 +3826,7 @@
                             "query": [
                                 {
                                     "key": "status",
-                                    "value": "discharged",
+                                    "value": "discharge_authorized",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -3861,7 +3861,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/admissions?status=discharged&patient_id=1&encounter_id=22&ward_id=7&page=16&per_page=17"
+                            "raw": "{{baseUrl}}\/api\/v1\/admissions?status=discharge_authorized&patient_id=1&encounter_id=22&ward_id=7&page=16&per_page=17"
                         },
                         "method": "GET",
                         "header": [
@@ -4074,7 +4074,7 @@
                             "query": [
                                 {
                                     "key": "status",
-                                    "value": "admitted",
+                                    "value": "discharged",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -4109,7 +4109,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/admissions\/:admission\/history?status=admitted&patient_id=1&encounter_id=22&ward_id=7&page=16&per_page=17",
+                            "raw": "{{baseUrl}}\/api\/v1\/admissions\/:admission\/history?status=discharged&patient_id=1&encounter_id=22&ward_id=7&page=16&per_page=17",
                             "variable": [
                                 {
                                     "id": "admission",
@@ -4498,7 +4498,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"encounter_version\":1,\"reason\":\"n\",\"version\":7,\"workflow_version\":16,\"assignment_id\":17,\"assignment_version\":15,\"exit_type\":\"dama\",\"discharge_summary\":\"y\"}"
+                            "raw": "{\"encounter_version\":1,\"reason\":\"n\",\"version\":7,\"workflow_version\":16,\"assignment_id\":17,\"assignment_version\":15,\"exit_type\":\"discharge\",\"discharge_summary\":\"y\"}"
                         },
                         "description": "Route name: api.v1.admissions.authorize-discharge.\n\nRequired permission checks: admissions.view, encounters.view, patients.view, admissions.authorize_discharge. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -4613,6 +4613,234 @@
             ]
         },
         {
+            "name": "Attendance",
+            "description": "",
+            "item": [
+                {
+                    "name": "Attendance \/ Mine",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/attendance\/mine",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/attendance\/mine"
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"page\":16,\"from\":\"2026-12-16\",\"to\":\"2026-12-16\",\"q\":\"n\"}"
+                        },
+                        "description": "Route name: api.v1.attendance.mine."
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 401,
+                            "body": "{\"message\":\"Please sign in to continue.\",\"code\":\"unauthenticated\"}",
+                            "name": "No valid staff session"
+                        },
+                        {
+                            "header": [],
+                            "code": 403,
+                            "body": "{\"message\":\"You do not have permission to perform this action.\",\"code\":\"forbidden\"}",
+                            "name": "Permission or workflow access denied"
+                        },
+                        {
+                            "header": [],
+                            "code": 429,
+                            "body": "{\"message\":\"Too many requests. Please try again later.\",\"code\":\"too_many_requests\"}",
+                            "name": "Rate limited; respect Retry-After"
+                        }
+                    ]
+                },
+                {
+                    "name": "Attendance \/ Report",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/attendance\/records",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/attendance\/records"
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"page\":16,\"from\":\"2026-12-16\",\"to\":\"2026-12-16\",\"q\":\"n\"}"
+                        },
+                        "description": "Route name: api.v1.attendance.report.\n\nRequired permission checks: staff.manage. Record visibility and workflow restrictions also apply."
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 401,
+                            "body": "{\"message\":\"Please sign in to continue.\",\"code\":\"unauthenticated\"}",
+                            "name": "No valid staff session"
+                        },
+                        {
+                            "header": [],
+                            "code": 403,
+                            "body": "{\"message\":\"You do not have permission to perform this action.\",\"code\":\"forbidden\"}",
+                            "name": "Permission or workflow access denied"
+                        },
+                        {
+                            "header": [],
+                            "code": 429,
+                            "body": "{\"message\":\"Too many requests. Please try again later.\",\"code\":\"too_many_requests\"}",
+                            "name": "Rate limited; respect Retry-After"
+                        }
+                    ]
+                },
+                {
+                    "name": "Attendance \/ Clock In",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/attendance\/clock-in",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/attendance\/clock-in"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "X-CSRF-TOKEN",
+                                "value": "{{csrf_token}}"
+                            },
+                            {
+                                "key": "Idempotency-Key",
+                                "value": "{{idempotency_key}}"
+                            }
+                        ],
+                        "body": null,
+                        "description": "Route name: api.v1.attendance.clock-in.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 401,
+                            "body": "{\"message\":\"Please sign in to continue.\",\"code\":\"unauthenticated\"}",
+                            "name": "No valid staff session"
+                        },
+                        {
+                            "header": [],
+                            "code": 403,
+                            "body": "{\"message\":\"You do not have permission to perform this action.\",\"code\":\"forbidden\"}",
+                            "name": "Permission or workflow access denied"
+                        },
+                        {
+                            "header": [],
+                            "code": 419,
+                            "body": "{\"message\":\"Your session has expired. Please sign in again.\",\"code\":\"session_expired\"}",
+                            "name": "Missing or expired session\/CSRF protection"
+                        },
+                        {
+                            "header": [],
+                            "code": 422,
+                            "body": "{\"message\":\"The submitted data is invalid.\",\"code\":\"validation_failed\",\"errors\":{\"field_name\":[\"Example validation message; actual field names depend on this request.\"]}}",
+                            "name": "Validation error envelope"
+                        },
+                        {
+                            "header": [],
+                            "code": 429,
+                            "body": "{\"message\":\"Too many requests. Please try again later.\",\"code\":\"too_many_requests\"}",
+                            "name": "Rate limited; respect Retry-After"
+                        }
+                    ]
+                },
+                {
+                    "name": "Attendance \/ Clock Out",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/attendance\/clock-out",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/attendance\/clock-out"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "X-CSRF-TOKEN",
+                                "value": "{{csrf_token}}"
+                            },
+                            {
+                                "key": "Idempotency-Key",
+                                "value": "{{idempotency_key}}"
+                            }
+                        ],
+                        "body": null,
+                        "description": "Route name: api.v1.attendance.clock-out.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 401,
+                            "body": "{\"message\":\"Please sign in to continue.\",\"code\":\"unauthenticated\"}",
+                            "name": "No valid staff session"
+                        },
+                        {
+                            "header": [],
+                            "code": 403,
+                            "body": "{\"message\":\"You do not have permission to perform this action.\",\"code\":\"forbidden\"}",
+                            "name": "Permission or workflow access denied"
+                        },
+                        {
+                            "header": [],
+                            "code": 419,
+                            "body": "{\"message\":\"Your session has expired. Please sign in again.\",\"code\":\"session_expired\"}",
+                            "name": "Missing or expired session\/CSRF protection"
+                        },
+                        {
+                            "header": [],
+                            "code": 422,
+                            "body": "{\"message\":\"The submitted data is invalid.\",\"code\":\"validation_failed\",\"errors\":{\"field_name\":[\"Example validation message; actual field names depend on this request.\"]}}",
+                            "name": "Validation error envelope"
+                        },
+                        {
+                            "header": [],
+                            "code": 429,
+                            "body": "{\"message\":\"Too many requests. Please try again later.\",\"code\":\"too_many_requests\"}",
+                            "name": "Rate limited; respect Retry-After"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             "name": "Audit Events",
             "description": "",
             "item": [
@@ -4625,19 +4853,19 @@
                             "query": [
                                 {
                                     "key": "action",
-                                    "value": "investigation.result_attachment_download_authorized",
+                                    "value": "patient.flag_resolved",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "outcome",
-                                    "value": "denied",
+                                    "value": "succeeded",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "channel",
-                                    "value": "console",
+                                    "value": "http",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -4649,7 +4877,7 @@
                                 },
                                 {
                                     "key": "subject_type",
-                                    "value": "notification",
+                                    "value": "staff_attendance",
                                     "description": "This field is required when subject_id is present.",
                                     "disabled": false
                                 },
@@ -4661,13 +4889,13 @@
                                 },
                                 {
                                     "key": "from",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
@@ -4690,7 +4918,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/audit-events?action=investigation.result_attachment_download_authorized&outcome=denied&channel=console&actor_id=16&subject_type=notification&subject_id=22&from=2026-11-20&to=2026-11-20&through_id=84&page=66&per_page=17"
+                            "raw": "{{baseUrl}}\/api\/v1\/audit-events?action=patient.flag_resolved&outcome=succeeded&channel=http&actor_id=16&subject_type=staff_attendance&subject_id=22&from=2026-12-16&to=2026-12-16&through_id=84&page=66&per_page=17"
                         },
                         "method": "GET",
                         "header": [
@@ -4907,7 +5135,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"code\":\"z-8yvqyjn8k7jay.pmy7jcj_vdjrfitppspq_dm$\\\/D\",\"name\":\"s\",\"category\":\"ward\"}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"code\":\"z-8yvqyjn8k7jay.pmy7jcj_vdjrfitppspq_dm$\\\/D\",\"name\":\"s\",\"category\":\"consultation\"}"
                         },
                         "description": "Route name: api.v1.billing.service.\n\nRequired permission checks: billing.catalog.view, billing.catalog.manage. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -4982,7 +5210,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"expected_version\":7,\"unit_price\":\"zmiyvdljnikhwayk\",\"is_active\":true,\"approval_reference\":\"c\",\"effective_at\":\"1275-04-30\"}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"expected_version\":7,\"unit_price\":\"zmiyvdljnikhwayk\",\"is_active\":false,\"approval_reference\":\"c\",\"effective_at\":\"1907-02-20\"}"
                         },
                         "description": "Route name: api.v1.billing.price.\n\nRequired permission checks: billing.catalog.view, billing.catalog.manage. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -5418,7 +5646,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"encounter_id\":16,\"encounter_version\":17,\"service_id\":15,\"quantity\":\"yvdljnikhwaykcmy\",\"occurred_at\":\"1275-04-30\",\"reference\":\"g\",\"performed_confirmed\":true}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"encounter_id\":16,\"encounter_version\":17,\"service_id\":15,\"quantity\":\"yvdljnikhwaykcmy\",\"occurred_at\":\"1907-02-20\",\"reference\":\"g\",\"performed_confirmed\":true}"
                         },
                         "description": "Route name: api.v1.billing.performed.\n\nRequired permission checks: patients.view, billing.view, billing.sources.record. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -5493,7 +5721,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"encounter_id\":16,\"encounter_version\":17,\"self_pay_confirmed\":true,\"sources\":[{\"type\":\"dispense\",\"id\":1,\"price_id\":22}]}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"encounter_id\":16,\"encounter_version\":17,\"self_pay_confirmed\":true,\"sources\":[{\"type\":\"performed\",\"id\":1,\"price_id\":22}]}"
                         },
                         "description": "Route name: api.v1.billing.invoice.\n\nRequired permission checks: patients.view, billing.view, billing.invoices.post. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -5568,7 +5796,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"amount\":\"z\",\"kind\":\"deposit\",\"method\":\"cash\",\"reference\":\"m\",\"payer_name\":\"i\",\"payer_phone\":\"y\",\"paid_at\":\"1275-04-30\",\"externally_confirmed\":false,\"transaction_details\":{\"provider\":\"b\",\"terminal_id\":\"n\",\"authorization_code\":\"g\",\"receipt_number\":\"z\",\"bank_name\":\"m\",\"method_name\":\"i\",\"notes\":\"y\"}}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"amount\":\"z\",\"kind\":\"deposit\",\"method\":\"cash\",\"reference\":\"m\",\"payer_name\":\"i\",\"payer_phone\":\"y\",\"paid_at\":\"1907-02-20\",\"externally_confirmed\":true,\"transaction_details\":{\"provider\":\"b\",\"terminal_id\":\"n\",\"authorization_code\":\"g\",\"receipt_number\":\"z\",\"bank_name\":\"m\",\"method_name\":\"i\",\"notes\":\"y\"}}"
                         },
                         "description": "Route name: api.v1.billing.receipt.\n\nRequired permission checks: patients.view, billing.view, billing.receipts.record. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -5874,7 +6102,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"payout_reference\":\"z\",\"payout_confirmed\":true,\"payout_at\":\"1275-04-30\",\"payout_method\":\"cash\",\"payee_name\":\"g\",\"payout_details\":{\"provider\":\"z\",\"terminal_id\":\"m\",\"authorization_code\":\"i\",\"receipt_number\":\"y\",\"bank_name\":\"v\",\"method_name\":\"d\",\"notes\":\"l\"}}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"payout_reference\":\"z\",\"payout_confirmed\":true,\"payout_at\":\"1898-12-15\",\"payout_method\":\"cash\",\"payee_name\":\"g\",\"payout_details\":{\"provider\":\"z\",\"terminal_id\":\"m\",\"authorization_code\":\"i\",\"receipt_number\":\"y\",\"bank_name\":\"v\",\"method_name\":\"d\",\"notes\":\"l\"}}"
                         },
                         "description": "Route name: api.v1.billing.approve.\n\nRequired permission checks: patients.view, billing.view, billing.changes.approve. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -6067,13 +6295,13 @@
                             "query": [
                                 {
                                     "key": "type",
-                                    "value": "birth",
+                                    "value": "postnatal",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "status",
-                                    "value": "active",
+                                    "value": "completed",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -6102,7 +6330,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/care-programs\/:careProgram\/encounters\/:encounter\/records\/:clinicalRecord\/history?type=birth&status=active&patient_id=1&birth_id=22&page=7&per_page=16",
+                            "raw": "{{baseUrl}}\/api\/v1\/care-programs\/:careProgram\/encounters\/:encounter\/records\/:clinicalRecord\/history?type=postnatal&status=completed&patient_id=1&birth_id=22&page=7&per_page=16",
                             "variable": [
                                 {
                                     "id": "careProgram",
@@ -6639,7 +6867,7 @@
                             "query": [
                                 {
                                     "key": "type",
-                                    "value": "family_planning",
+                                    "value": "antenatal",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -6674,7 +6902,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/care-programs\/forms?type=family_planning&status=completed&patient_id=1&birth_id=22&page=7&per_page=16"
+                            "raw": "{{baseUrl}}\/api\/v1\/care-programs\/forms?type=antenatal&status=completed&patient_id=1&birth_id=22&page=7&per_page=16"
                         },
                         "method": "GET",
                         "header": [
@@ -6716,7 +6944,7 @@
                             "query": [
                                 {
                                     "key": "type",
-                                    "value": "birth",
+                                    "value": "delivery",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -6751,7 +6979,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/care-programs?type=birth&status=active&patient_id=1&birth_id=22&page=7&per_page=16"
+                            "raw": "{{baseUrl}}\/api\/v1\/care-programs?type=delivery&status=active&patient_id=1&birth_id=22&page=7&per_page=16"
                         },
                         "method": "GET",
                         "header": [
@@ -6822,7 +7050,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"encounter_version\":1,\"reason\":\"n\",\"type\":\"postnatal\",\"patient_version\":7,\"identity_verified\":true}"
+                            "raw": "{\"encounter_version\":1,\"reason\":\"n\",\"type\":\"immunization\",\"patient_version\":7,\"identity_verified\":true}"
                         },
                         "description": "Route name: api.v1.care-programs.store.\n\nRequired permission checks: care.view, patients.view, encounters.view, care.manage. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -6916,7 +7144,7 @@
                             "query": [
                                 {
                                     "key": "type",
-                                    "value": "antenatal",
+                                    "value": "family_planning",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -6951,7 +7179,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/care-programs\/:careProgram\/births?type=antenatal&status=active&patient_id=1&birth_id=22&page=7&per_page=16",
+                            "raw": "{{baseUrl}}\/api\/v1\/care-programs\/:careProgram\/births?type=family_planning&status=active&patient_id=1&birth_id=22&page=7&per_page=16",
                             "variable": [
                                 {
                                     "id": "careProgram",
@@ -7363,7 +7591,13 @@
                             "query": [
                                 {
                                     "key": "kind",
-                                    "value": "entry",
+                                    "value": "procedure",
+                                    "description": "",
+                                    "disabled": false
+                                },
+                                {
+                                    "key": "section",
+                                    "value": "nursing_report",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -7386,7 +7620,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/clinical\/templates?kind=entry&status=draft&page=1&per_page=22"
+                            "raw": "{{baseUrl}}\/api\/v1\/clinical\/templates?kind=procedure&section=nursing_report&status=draft&page=1&per_page=22"
                         },
                         "method": "GET",
                         "header": [
@@ -7428,13 +7662,19 @@
                             "query": [
                                 {
                                     "key": "kind",
-                                    "value": "procedure",
+                                    "value": "vitals",
+                                    "description": "",
+                                    "disabled": false
+                                },
+                                {
+                                    "key": "section",
+                                    "value": "plan",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "status",
-                                    "value": "voided",
+                                    "value": "draft",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -7451,7 +7691,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/encounters\/:encounter\/clinical?kind=procedure&status=voided&page=1&per_page=22",
+                            "raw": "{{baseUrl}}\/api\/v1\/encounters\/:encounter\/clinical?kind=vitals&section=plan&status=draft&page=1&per_page=22",
                             "variable": [
                                 {
                                     "id": "encounter",
@@ -7560,8 +7800,14 @@
                                     "disabled": false
                                 },
                                 {
+                                    "key": "section",
+                                    "value": "physical_examination",
+                                    "description": "",
+                                    "disabled": false
+                                },
+                                {
                                     "key": "status",
-                                    "value": "voided",
+                                    "value": "draft",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -7578,7 +7824,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/encounters\/:encounter\/clinical\/:clinicalRecord\/history?kind=diagnosis&status=voided&page=1&per_page=22",
+                            "raw": "{{baseUrl}}\/api\/v1\/encounters\/:encounter\/clinical\/:clinicalRecord\/history?kind=diagnosis&section=physical_examination&status=draft&page=1&per_page=22",
                             "variable": [
                                 {
                                     "id": "encounter",
@@ -7663,7 +7909,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"encounter_version\":1,\"kind\":\"entry\",\"payload\":[]}"
+                            "raw": "{\"encounter_version\":1,\"kind\":\"vitals\",\"payload\":[]}"
                         },
                         "description": "Route name: api.v1.clinical.store.\n\nRequired permission checks: clinical.view, encounters.view, patients.view, clinical.write. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -8039,18 +8285,18 @@
                             "query": [
                                 {
                                     "key": "from_date",
-                                    "value": "2927-12-02",
+                                    "value": "6275-12-17",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2052-12-13",
+                                    "value": "2053-01-08",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30. Must be a date after or equal to from_date.",
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/dashboard?from_date=2927-12-02&to_date=2052-12-13"
+                            "raw": "{{baseUrl}}\/api\/v1\/dashboard?from_date=6275-12-17&to_date=2053-01-08"
                         },
                         "method": "GET",
                         "header": [
@@ -8166,7 +8412,7 @@
                                 {
                                     "id": "id",
                                     "key": "id",
-                                    "value": 16,
+                                    "value": 1,
                                     "description": "The ID of the department."
                                 }
                             ]
@@ -8278,7 +8524,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"kind\":\"result\",\"format\":\"html\",\"source_id\":1,\"report_key\":\"positions\"}"
+                            "raw": "{\"kind\":\"clinical\",\"format\":\"html\",\"source_id\":1,\"report_key\":\"accounts\"}"
                         },
                         "description": "Route name: api.v1.exports.store.\n\nRequired permission checks: exports.generate. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -8672,6 +8918,378 @@
                             "code": 403,
                             "body": "{\"message\":\"You do not have permission to perform this action.\",\"code\":\"forbidden\"}",
                             "name": "Permission or workflow access denied"
+                        },
+                        {
+                            "header": [],
+                            "code": 429,
+                            "body": "{\"message\":\"Too many requests. Please try again later.\",\"code\":\"too_many_requests\"}",
+                            "name": "Rate limited; respect Retry-After"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "Help Desk",
+            "description": "",
+            "item": [
+                {
+                    "name": "Help Desk \/ Mine",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/help-desk\/mine",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/help-desk\/mine"
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"page\":16}"
+                        },
+                        "description": "Route name: api.v1.help-desk.mine."
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 401,
+                            "body": "{\"message\":\"Please sign in to continue.\",\"code\":\"unauthenticated\"}",
+                            "name": "No valid staff session"
+                        },
+                        {
+                            "header": [],
+                            "code": 403,
+                            "body": "{\"message\":\"You do not have permission to perform this action.\",\"code\":\"forbidden\"}",
+                            "name": "Permission or workflow access denied"
+                        },
+                        {
+                            "header": [],
+                            "code": 429,
+                            "body": "{\"message\":\"Too many requests. Please try again later.\",\"code\":\"too_many_requests\"}",
+                            "name": "Rate limited; respect Retry-After"
+                        }
+                    ]
+                },
+                {
+                    "name": "Help Desk \/ Queue",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/help-desk\/queue",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/help-desk\/queue"
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"page\":16}"
+                        },
+                        "description": "Route name: api.v1.help-desk.queue.\n\nRequired permission checks: staff.manage. Record visibility and workflow restrictions also apply."
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 401,
+                            "body": "{\"message\":\"Please sign in to continue.\",\"code\":\"unauthenticated\"}",
+                            "name": "No valid staff session"
+                        },
+                        {
+                            "header": [],
+                            "code": 403,
+                            "body": "{\"message\":\"You do not have permission to perform this action.\",\"code\":\"forbidden\"}",
+                            "name": "Permission or workflow access denied"
+                        },
+                        {
+                            "header": [],
+                            "code": 429,
+                            "body": "{\"message\":\"Too many requests. Please try again later.\",\"code\":\"too_many_requests\"}",
+                            "name": "Rate limited; respect Retry-After"
+                        }
+                    ]
+                },
+                {
+                    "name": "Help Desk \/ Message",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/help-desk\/messages",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/help-desk\/messages"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "X-CSRF-TOKEN",
+                                "value": "{{csrf_token}}"
+                            },
+                            {
+                                "key": "Idempotency-Key",
+                                "value": "{{idempotency_key}}"
+                            }
+                        ],
+                        "body": null,
+                        "description": "Route name: api.v1.help-desk.message.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 401,
+                            "body": "{\"message\":\"Please sign in to continue.\",\"code\":\"unauthenticated\"}",
+                            "name": "No valid staff session"
+                        },
+                        {
+                            "header": [],
+                            "code": 403,
+                            "body": "{\"message\":\"You do not have permission to perform this action.\",\"code\":\"forbidden\"}",
+                            "name": "Permission or workflow access denied"
+                        },
+                        {
+                            "header": [],
+                            "code": 419,
+                            "body": "{\"message\":\"Your session has expired. Please sign in again.\",\"code\":\"session_expired\"}",
+                            "name": "Missing or expired session\/CSRF protection"
+                        },
+                        {
+                            "header": [],
+                            "code": 422,
+                            "body": "{\"message\":\"The submitted data is invalid.\",\"code\":\"validation_failed\",\"errors\":{\"field_name\":[\"Example validation message; actual field names depend on this request.\"]}}",
+                            "name": "Validation error envelope"
+                        },
+                        {
+                            "header": [],
+                            "code": 429,
+                            "body": "{\"message\":\"Too many requests. Please try again later.\",\"code\":\"too_many_requests\"}",
+                            "name": "Rate limited; respect Retry-After"
+                        }
+                    ]
+                },
+                {
+                    "name": "Help Desk \/ Restriction",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/help-desk\/restrictions",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/help-desk\/restrictions"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "X-CSRF-TOKEN",
+                                "value": "{{csrf_token}}"
+                            },
+                            {
+                                "key": "Idempotency-Key",
+                                "value": "{{idempotency_key}}"
+                            }
+                        ],
+                        "body": null,
+                        "description": "Route name: api.v1.help-desk.restriction.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 401,
+                            "body": "{\"message\":\"Please sign in to continue.\",\"code\":\"unauthenticated\"}",
+                            "name": "No valid staff session"
+                        },
+                        {
+                            "header": [],
+                            "code": 403,
+                            "body": "{\"message\":\"You do not have permission to perform this action.\",\"code\":\"forbidden\"}",
+                            "name": "Permission or workflow access denied"
+                        },
+                        {
+                            "header": [],
+                            "code": 419,
+                            "body": "{\"message\":\"Your session has expired. Please sign in again.\",\"code\":\"session_expired\"}",
+                            "name": "Missing or expired session\/CSRF protection"
+                        },
+                        {
+                            "header": [],
+                            "code": 422,
+                            "body": "{\"message\":\"The submitted data is invalid.\",\"code\":\"validation_failed\",\"errors\":{\"field_name\":[\"Example validation message; actual field names depend on this request.\"]}}",
+                            "name": "Validation error envelope"
+                        },
+                        {
+                            "header": [],
+                            "code": 429,
+                            "body": "{\"message\":\"Too many requests. Please try again later.\",\"code\":\"too_many_requests\"}",
+                            "name": "Rate limited; respect Retry-After"
+                        }
+                    ]
+                },
+                {
+                    "name": "Help Desk \/ Cancel",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/help-desk\/:helpDeskRequest\/cancel",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/help-desk\/:helpDeskRequest\/cancel",
+                            "variable": [
+                                {
+                                    "id": "helpDeskRequest",
+                                    "key": "helpDeskRequest",
+                                    "value": "564",
+                                    "description": ""
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "X-CSRF-TOKEN",
+                                "value": "{{csrf_token}}"
+                            },
+                            {
+                                "key": "Idempotency-Key",
+                                "value": "{{idempotency_key}}"
+                            }
+                        ],
+                        "body": null,
+                        "description": "Route name: api.v1.help-desk.cancel.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 401,
+                            "body": "{\"message\":\"Please sign in to continue.\",\"code\":\"unauthenticated\"}",
+                            "name": "No valid staff session"
+                        },
+                        {
+                            "header": [],
+                            "code": 403,
+                            "body": "{\"message\":\"You do not have permission to perform this action.\",\"code\":\"forbidden\"}",
+                            "name": "Permission or workflow access denied"
+                        },
+                        {
+                            "header": [],
+                            "code": 419,
+                            "body": "{\"message\":\"Your session has expired. Please sign in again.\",\"code\":\"session_expired\"}",
+                            "name": "Missing or expired session\/CSRF protection"
+                        },
+                        {
+                            "header": [],
+                            "code": 422,
+                            "body": "{\"message\":\"The submitted data is invalid.\",\"code\":\"validation_failed\",\"errors\":{\"field_name\":[\"Example validation message; actual field names depend on this request.\"]}}",
+                            "name": "Validation error envelope"
+                        },
+                        {
+                            "header": [],
+                            "code": 429,
+                            "body": "{\"message\":\"Too many requests. Please try again later.\",\"code\":\"too_many_requests\"}",
+                            "name": "Rate limited; respect Retry-After"
+                        }
+                    ]
+                },
+                {
+                    "name": "Help Desk \/ Review",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/help-desk\/:helpDeskRequest\/review",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/help-desk\/:helpDeskRequest\/review",
+                            "variable": [
+                                {
+                                    "id": "helpDeskRequest",
+                                    "key": "helpDeskRequest",
+                                    "value": "564",
+                                    "description": ""
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "X-CSRF-TOKEN",
+                                "value": "{{csrf_token}}"
+                            },
+                            {
+                                "key": "Idempotency-Key",
+                                "value": "{{idempotency_key}}"
+                            }
+                        ],
+                        "body": null,
+                        "description": "Route name: api.v1.help-desk.review.\n\nRequired permission checks: staff.manage. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 401,
+                            "body": "{\"message\":\"Please sign in to continue.\",\"code\":\"unauthenticated\"}",
+                            "name": "No valid staff session"
+                        },
+                        {
+                            "header": [],
+                            "code": 403,
+                            "body": "{\"message\":\"You do not have permission to perform this action.\",\"code\":\"forbidden\"}",
+                            "name": "Permission or workflow access denied"
+                        },
+                        {
+                            "header": [],
+                            "code": 419,
+                            "body": "{\"message\":\"Your session has expired. Please sign in again.\",\"code\":\"session_expired\"}",
+                            "name": "Missing or expired session\/CSRF protection"
+                        },
+                        {
+                            "header": [],
+                            "code": 422,
+                            "body": "{\"message\":\"The submitted data is invalid.\",\"code\":\"validation_failed\",\"errors\":{\"field_name\":[\"Example validation message; actual field names depend on this request.\"]}}",
+                            "name": "Validation error envelope"
                         },
                         {
                             "header": [],
@@ -9303,7 +9921,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"is_active\":false,\"preauth_required\":false,\"details\":{\"phone\":\"g\",\"email\":\"rowan.gulgowski@example.com\",\"address\":\"d\",\"contact_person\":\"l\",\"billing_frequency\":\"j\",\"treatment_guide\":\"n\"},\"code\":\"z-8yvqyjn8k7jay.pmy7jcj_vdjrfitppspq_dm$\\\/D\",\"name\":\"s\"}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"is_active\":true,\"preauth_required\":false,\"details\":{\"phone\":\"g\",\"email\":\"rowan.gulgowski@example.com\",\"address\":\"d\",\"contact_person\":\"l\",\"billing_frequency\":\"j\",\"treatment_guide\":\"n\"},\"code\":\"z-8yvqyjn8k7jay.pmy7jcj_vdjrfitppspq_dm$\\\/D\",\"name\":\"s\"}"
                         },
                         "description": "Route name: api.v1.hmo.provider-create.\n\nRequired permission checks: hmo.catalog.manage. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -9378,7 +9996,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"is_active\":false,\"preauth_required\":false,\"details\":{\"phone\":\"g\",\"email\":\"rowan.gulgowski@example.com\",\"address\":\"d\",\"contact_person\":\"l\",\"billing_frequency\":\"j\",\"treatment_guide\":\"n\"},\"version\":5}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"is_active\":false,\"preauth_required\":true,\"details\":{\"phone\":\"g\",\"email\":\"rowan.gulgowski@example.com\",\"address\":\"d\",\"contact_person\":\"l\",\"billing_frequency\":\"j\",\"treatment_guide\":\"n\"},\"version\":5}"
                         },
                         "description": "Route name: api.v1.hmo.provider-update.\n\nRequired permission checks: hmo.catalog.manage. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -9520,7 +10138,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"is_active\":true,\"preauth_required\":false,\"details\":{\"phone\":\"g\",\"email\":\"rowan.gulgowski@example.com\",\"address\":\"d\",\"contact_person\":\"l\",\"billing_frequency\":\"j\",\"treatment_guide\":\"n\"},\"version\":5}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"is_active\":false,\"preauth_required\":true,\"details\":{\"phone\":\"g\",\"email\":\"rowan.gulgowski@example.com\",\"address\":\"d\",\"contact_person\":\"l\",\"billing_frequency\":\"j\",\"treatment_guide\":\"n\"},\"version\":5}"
                         },
                         "description": "Route name: api.v1.hmo.plan-update.\n\nRequired permission checks: hmo.catalog.manage. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -9587,7 +10205,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"plan_id\":7,\"expected_version\":16,\"filename\":\"m\",\"csv_content\":\"i\",\"approval_reference\":\"y\",\"effective_at\":\"1283-07-05\"}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"plan_id\":7,\"expected_version\":16,\"filename\":\"m\",\"csv_content\":\"i\",\"approval_reference\":\"y\",\"effective_at\":\"1907-02-20\"}"
                         },
                         "description": "Route name: api.v1.hmo.tariff-import.\n\nRequired permission checks: hmo.tariffs.import. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -9662,7 +10280,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"version\":7,\"outcome\":\"rejected\",\"externally_verified\":true}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"version\":7,\"outcome\":\"accepted\",\"externally_verified\":true}"
                         },
                         "description": "Route name: api.v1.hmo.tariff-review.\n\nRequired permission checks: hmo.tariffs.publish. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -9729,7 +10347,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"provider_id\":7,\"amount\":\"z\",\"reference\":\"m\",\"method\":\"pos\",\"payer_name\":\"i\",\"received_at\":\"1283-07-05\",\"externally_confirmed\":true,\"transaction_details\":[\"g\"]}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"provider_id\":7,\"amount\":\"z\",\"reference\":\"m\",\"method\":\"other\",\"payer_name\":\"i\",\"received_at\":\"1907-02-20\",\"externally_confirmed\":true,\"transaction_details\":[\"g\"]}"
                         },
                         "description": "Route name: api.v1.hmo.remittance-create.\n\nRequired permission checks: hmo.settlements.record. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -9804,7 +10422,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"version\":7,\"outcome\":\"rejected\",\"externally_verified\":true}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"version\":7,\"outcome\":\"accepted\",\"externally_verified\":true}"
                         },
                         "description": "Route name: api.v1.hmo.remittance-review.\n\nRequired permission checks: hmo.settlements.approve. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -10530,7 +11148,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"plan_id\":16,\"member_number\":\"m\",\"valid_from\":\"1345-10-29\",\"valid_until\":\"2052-12-17\",\"verification_reference\":\"n\",\"verified\":true,\"group_number\":\"g\",\"employer_name\":\"z\",\"verify_registration_insurance\":true}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"plan_id\":16,\"member_number\":\"m\",\"valid_from\":\"1907-02-20\",\"valid_until\":\"2053-01-08\",\"verification_reference\":\"n\",\"verified\":true,\"group_number\":\"g\",\"employer_name\":\"z\",\"verify_registration_insurance\":true}"
                         },
                         "description": "Route name: api.v1.hmo.coverage-create.\n\nRequired permission checks: patients.view, billing.view, hmo.view, hmo.coverages.verify. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -10686,7 +11304,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"coverage_id\":16,\"encounter_id\":17,\"encounter_version\":15,\"subject_type\":\"drug\",\"subject_id\":8,\"status\":\"approved\",\"limit\":\"v\",\"reference\":\"d\",\"approved_at\":\"1275-04-30\",\"valid_from\":\"1275-04-30\",\"valid_until\":\"2052-12-13\",\"externally_verified\":true}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"coverage_id\":16,\"encounter_id\":17,\"encounter_version\":15,\"subject_type\":\"drug\",\"subject_id\":8,\"status\":\"denied\",\"limit\":\"v\",\"reference\":\"d\",\"approved_at\":\"1907-02-20\",\"valid_from\":\"1907-02-20\",\"valid_until\":\"2053-01-08\",\"externally_verified\":true}"
                         },
                         "description": "Route name: api.v1.hmo.preauth-create.\n\nRequired permission checks: patients.view, billing.view, hmo.view, hmo.preauthorizations.record. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -10917,7 +11535,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"invoice_id\":16,\"reference\":\"m\",\"submitted_at\":\"1275-04-30\",\"externally_submitted\":true}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"invoice_id\":16,\"reference\":\"m\",\"submitted_at\":\"1907-02-20\",\"externally_submitted\":true}"
                         },
                         "description": "Route name: api.v1.hmo.claim-submit.\n\nRequired permission checks: patients.view, billing.view, hmo.view, hmo.claims.submit. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -10998,7 +11616,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"reference\":\"z\",\"submitted_at\":\"1275-04-30\",\"externally_submitted\":true}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"reference\":\"z\",\"submitted_at\":\"1907-02-20\",\"externally_submitted\":true}"
                         },
                         "description": "Route name: api.v1.hmo.claim-resubmit.\n\nRequired permission checks: patients.view, billing.view, hmo.view, hmo.claims.submit. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -11073,7 +11691,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"claim_id\":16,\"submission_id\":17,\"reference\":\"i\",\"occurred_at\":\"1275-04-30\",\"lines\":[{\"item_id\":1,\"approved_amount\":\"n\",\"reason\":\"g\"}]}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"claim_id\":16,\"submission_id\":17,\"reference\":\"i\",\"occurred_at\":\"1907-02-20\",\"lines\":[{\"item_id\":1,\"approved_amount\":\"n\",\"reason\":\"g\"}]}"
                         },
                         "description": "Route name: api.v1.hmo.decision-record.\n\nRequired permission checks: patients.view, billing.view, hmo.view, hmo.decisions.record. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -11154,7 +11772,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"version\":16,\"outcome\":\"rejected\",\"externally_verified\":true}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"version\":16,\"outcome\":\"accepted\",\"externally_verified\":true}"
                         },
                         "description": "Route name: api.v1.hmo.decision-review.\n\nRequired permission checks: patients.view, billing.view, hmo.view, hmo.decisions.approve. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -11310,7 +11928,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"version\":16,\"outcome\":\"accepted\",\"externally_verified\":true,\"remittance_version\":17}"
+                            "raw": "{\"current_password\":\"b\",\"reason\":\"n\",\"account_version\":7,\"version\":16,\"outcome\":\"rejected\",\"externally_verified\":true,\"remittance_version\":17}"
                         },
                         "description": "Route name: api.v1.hmo.allocation-review.\n\nRequired permission checks: patients.view, billing.view, hmo.view, hmo.settlements.approve. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -11426,15 +12044,15 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "draft",
+                                    "value": "submitted",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "current",
-                                    "value": "",
+                                    "value": "1",
                                     "description": "",
-                                    "disabled": true
+                                    "disabled": false
                                 },
                                 {
                                     "key": "page",
@@ -11449,7 +12067,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/results?patient_id=1&encounter_id=22&item_id=7&author_id=16&status=draft&current=&page=17&per_page=15"
+                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/results?patient_id=1&encounter_id=22&item_id=7&author_id=16&status=submitted&current=1&page=17&per_page=15"
                         },
                         "method": "GET",
                         "header": [
@@ -11521,9 +12139,9 @@
                                 },
                                 {
                                     "key": "current",
-                                    "value": "",
+                                    "value": "1",
                                     "description": "",
-                                    "disabled": true
+                                    "disabled": false
                                 },
                                 {
                                     "key": "page",
@@ -11538,7 +12156,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/items\/:investigationItem\/results?patient_id=1&encounter_id=22&item_id=7&author_id=16&status=voided&current=&page=17&per_page=15",
+                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/items\/:investigationItem\/results?patient_id=1&encounter_id=22&item_id=7&author_id=16&status=voided&current=1&page=17&per_page=15",
                             "variable": [
                                 {
                                     "id": "investigationItem",
@@ -11741,7 +12359,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "draft",
+                                    "value": "voided",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -11764,7 +12382,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/items\/:investigationItem\/results\/:investigationResult\/history?patient_id=1&encounter_id=22&item_id=7&author_id=16&status=draft&current=1&page=17&per_page=15",
+                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/items\/:investigationItem\/results\/:investigationResult\/history?patient_id=1&encounter_id=22&item_id=7&author_id=16&status=voided&current=1&page=17&per_page=15",
                             "variable": [
                                 {
                                     "id": "investigationItem",
@@ -12436,21 +13054,21 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "collected",
+                                    "value": "cancelled",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "priority",
-                                    "value": "routine",
+                                    "value": "urgent",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "active",
-                                    "value": "",
+                                    "value": "1",
                                     "description": "",
-                                    "disabled": true
+                                    "disabled": false
                                 },
                                 {
                                     "key": "page",
@@ -12465,7 +13083,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/orders?patient_id=1&encounter_id=22&ordered_by=7&order_id=16&department=radiology&status=collected&priority=routine&active=&page=17&per_page=15"
+                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/orders?patient_id=1&encounter_id=22&ordered_by=7&order_id=16&department=radiology&status=cancelled&priority=urgent&active=1&page=17&per_page=15"
                         },
                         "method": "GET",
                         "header": [
@@ -12537,7 +13155,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "completed",
+                                    "value": "requested",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -12549,9 +13167,9 @@
                                 },
                                 {
                                     "key": "active",
-                                    "value": "",
+                                    "value": "1",
                                     "description": "",
-                                    "disabled": true
+                                    "disabled": false
                                 },
                                 {
                                     "key": "page",
@@ -12566,7 +13184,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/queue?patient_id=1&encounter_id=22&ordered_by=7&order_id=16&department=laboratory&status=completed&priority=urgent&active=&page=17&per_page=15"
+                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/queue?patient_id=1&encounter_id=22&ordered_by=7&order_id=16&department=laboratory&status=requested&priority=urgent&active=1&page=17&per_page=15"
                         },
                         "method": "GET",
                         "header": [
@@ -12761,13 +13379,13 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "processing",
+                                    "value": "completed",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "priority",
-                                    "value": "urgent",
+                                    "value": "routine",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -12790,7 +13408,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/orders\/:investigationOrder\/history?patient_id=1&encounter_id=22&ordered_by=7&order_id=16&department=laboratory&status=processing&priority=urgent&active=&page=17&per_page=15",
+                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/orders\/:investigationOrder\/history?patient_id=1&encounter_id=22&ordered_by=7&order_id=16&department=laboratory&status=completed&priority=routine&active=&page=17&per_page=15",
                             "variable": [
                                 {
                                     "id": "investigationOrder",
@@ -13189,9 +13807,9 @@
                                 },
                                 {
                                     "key": "active",
-                                    "value": "",
+                                    "value": "1",
                                     "description": "",
-                                    "disabled": true
+                                    "disabled": false
                                 },
                                 {
                                     "key": "page",
@@ -13206,7 +13824,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/catalog?q=b&department=radiology&active=&page=22&per_page=7"
+                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/catalog?q=b&department=laboratory&active=1&page=22&per_page=7"
                         },
                         "method": "GET",
                         "header": [
@@ -13302,15 +13920,15 @@
                                 },
                                 {
                                     "key": "department",
-                                    "value": "radiology",
+                                    "value": "laboratory",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "active",
-                                    "value": "1",
+                                    "value": "",
                                     "description": "",
-                                    "disabled": false
+                                    "disabled": true
                                 },
                                 {
                                     "key": "page",
@@ -13325,7 +13943,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/catalog\/:investigationTest\/schemas?q=b&department=laboratory&active=1&page=22&per_page=7",
+                            "raw": "{{baseUrl}}\/api\/v1\/investigations\/catalog\/:investigationTest\/schemas?q=b&department=laboratory&active=&page=22&per_page=7",
                             "variable": [
                                 {
                                     "id": "investigationTest",
@@ -13447,9 +14065,9 @@
                                 },
                                 {
                                     "key": "available",
-                                    "value": "",
+                                    "value": "1",
                                     "description": "",
-                                    "disabled": true
+                                    "disabled": false
                                 },
                                 {
                                     "key": "page",
@@ -13464,7 +14082,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/locations\/wards?ward_id=1&active=&available=&page=22&per_page=7"
+                            "raw": "{{baseUrl}}\/api\/v1\/locations\/wards?ward_id=1&active=&available=1&page=22&per_page=7"
                         },
                         "method": "GET",
                         "header": [
@@ -13702,9 +14320,9 @@
                                 },
                                 {
                                     "key": "active",
-                                    "value": "1",
+                                    "value": "",
                                     "description": "",
-                                    "disabled": false
+                                    "disabled": true
                                 },
                                 {
                                     "key": "available",
@@ -13725,7 +14343,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/locations\/beds?ward_id=1&active=1&available=&page=22&per_page=7"
+                            "raw": "{{baseUrl}}\/api\/v1\/locations\/beds?ward_id=1&active=&available=&page=22&per_page=7"
                         },
                         "method": "GET",
                         "header": [
@@ -14385,7 +15003,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"encounter_version\":1,\"reason\":\"n\",\"current_password\":\"g\",\"version\":16,\"dispense_id\":17,\"quantity\":\"iyvdljnikhwaykcm\",\"disposition\":\"damaged\",\"usable_confirmed\":false}"
+                            "raw": "{\"encounter_version\":1,\"reason\":\"n\",\"current_password\":\"g\",\"version\":16,\"dispense_id\":17,\"quantity\":\"iyvdljnikhwaykcm\",\"disposition\":\"damaged\",\"usable_confirmed\":true}"
                         },
                         "description": "Route name: api.v1.medications.return-request.\n\nRequired permission checks: patients.view, encounters.view, prescriptions.view, medications.view, medications.returns.request. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -14610,7 +15228,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"encounter_version\":1,\"reason\":\"n\",\"current_password\":\"g\",\"version\":16,\"dispense_id\":17,\"quantity\":\"iyvdljnikhwaykcm\",\"observed_at\":\"2026-11-20T01:48:35\"}"
+                            "raw": "{\"encounter_version\":1,\"reason\":\"n\",\"current_password\":\"g\",\"version\":16,\"dispense_id\":17,\"quantity\":\"iyvdljnikhwaykcm\",\"observed_at\":\"2026-12-16T15:29:59\"}"
                         },
                         "description": "Route name: api.v1.medications.administer.\n\nRequired permission checks: patients.view, encounters.view, prescriptions.view, medications.view, medications.administer. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -14685,7 +15303,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"encounter_version\":1,\"reason\":\"n\",\"current_password\":\"g\",\"version\":16,\"dispense_id\":17,\"quantity\":\"iyvdljnikhwaykcm\",\"observed_at\":\"2026-11-20T01:48:35\",\"administration_id\":8}"
+                            "raw": "{\"encounter_version\":1,\"reason\":\"n\",\"current_password\":\"g\",\"version\":16,\"dispense_id\":17,\"quantity\":\"iyvdljnikhwaykcm\",\"observed_at\":\"2026-12-16T15:29:59\",\"administration_id\":8}"
                         },
                         "description": "Route name: api.v1.medications.correct.\n\nRequired permission checks: patients.view, encounters.view, prescriptions.view, medications.view, medications.correct. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -15106,7 +15724,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"version\":1,\"snooze_until\":\"3962-03-04\"}"
+                            "raw": "{\"version\":1,\"snooze_until\":\"7307-09-29\"}"
                         },
                         "description": "Route name: api.v1.notifications.snoozed.\n\nRequired permission checks: notifications.view, notifications.update. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -15198,13 +15816,13 @@
                             "query": [
                                 {
                                     "key": "status",
-                                    "value": "signed",
+                                    "value": "draft",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "order_status",
-                                    "value": "completed",
+                                    "value": "stopped",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -15221,7 +15839,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/encounters\/:encounter\/prescriptions?status=signed&order_status=completed&page=1&per_page=22",
+                            "raw": "{{baseUrl}}\/api\/v1\/encounters\/:encounter\/prescriptions?status=draft&order_status=stopped&page=1&per_page=22",
                             "variable": [
                                 {
                                     "id": "encounter",
@@ -15971,13 +16589,13 @@
                             "query": [
                                 {
                                     "key": "status",
-                                    "value": "cancelled",
+                                    "value": "open",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "queue",
-                                    "value": "unassigned",
+                                    "value": "in_progress",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -15995,19 +16613,19 @@
                                 },
                                 {
                                     "key": "care_setting",
-                                    "value": "OPD",
+                                    "value": "EMERGENCY",
                                     "description": "",
                                     "disabled": false
                                 },
                                 {
                                     "key": "from_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2026-11-20",
+                                    "value": "2026-12-16",
                                     "description": "Must be a valid date in the format Y-m-d.",
                                     "disabled": false
                                 },
@@ -16024,7 +16642,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/queues?status=cancelled&queue=unassigned&doctor_id=1&patient_id=22&care_setting=OPD&from_date=2026-11-20&to_date=2026-11-20&page=7&per_page=16"
+                            "raw": "{{baseUrl}}\/api\/v1\/queues?status=open&queue=in_progress&doctor_id=1&patient_id=22&care_setting=EMERGENCY&from_date=2026-12-16&to_date=2026-12-16&page=7&per_page=16"
                         },
                         "method": "GET",
                         "header": [
@@ -16178,7 +16796,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"page\":16,\"per_page\":22,\"is_active\":false}"
+                            "raw": "{\"page\":16,\"per_page\":22,\"is_active\":true}"
                         },
                         "description": "Route name: api.v1.reminders.index.\n\nRequired permission checks: reminders.view. Record visibility and workflow restrictions also apply."
                     },
@@ -16446,7 +17064,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"title\":\"b\",\"body\":\"n\",\"starts_at\":\"3962-03-04\",\"timezone\":\"Africa\\\/Lagos\",\"frequency\":\"weekly\",\"interval\":7,\"occurrence_count\":16,\"ends_at\":\"2052-12-13\",\"recipient_ids\":[22],\"patient_id\":7,\"encounter_id\":16}"
+                            "raw": "{\"title\":\"b\",\"body\":\"n\",\"starts_at\":\"7307-09-29\",\"timezone\":\"Africa\\\/Lagos\",\"frequency\":\"daily\",\"interval\":7,\"occurrence_count\":16,\"ends_at\":\"2053-01-08\",\"recipient_ids\":[22],\"patient_id\":7,\"encounter_id\":16}"
                         },
                         "description": "Route name: api.v1.reminders.created.\n\nRequired permission checks: reminders.view, reminders.manage. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -16521,7 +17139,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"title\":\"b\",\"body\":\"n\",\"starts_at\":\"3962-03-04\",\"timezone\":\"Africa\\\/Lagos\",\"frequency\":\"monthly\",\"interval\":7,\"occurrence_count\":16,\"ends_at\":\"2052-12-13\",\"recipient_ids\":[22],\"version\":7}"
+                            "raw": "{\"title\":\"b\",\"body\":\"n\",\"starts_at\":\"7307-09-29\",\"timezone\":\"Africa\\\/Lagos\",\"frequency\":\"once\",\"interval\":7,\"occurrence_count\":16,\"ends_at\":\"2053-01-08\",\"recipient_ids\":[22],\"version\":7}"
                         },
                         "description": "Route name: api.v1.reminders.updated.\n\nRequired permission checks: reminders.view, reminders.manage. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -16648,18 +17266,18 @@
                             "query": [
                                 {
                                     "key": "from_date",
-                                    "value": "2927-12-02",
+                                    "value": "6275-12-17",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2052-12-13",
+                                    "value": "2053-01-08",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30. Must be a date after or equal to from_date.",
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/reports\/options?from_date=2927-12-02&to_date=2052-12-13"
+                            "raw": "{{baseUrl}}\/api\/v1\/reports\/options?from_date=6275-12-17&to_date=2053-01-08"
                         },
                         "method": "GET",
                         "header": [
@@ -16701,13 +17319,13 @@
                             "query": [
                                 {
                                     "key": "from_date",
-                                    "value": "2927-12-02",
+                                    "value": "6275-12-17",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2052-12-13",
+                                    "value": "2053-01-08",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30. Must be a date after or equal to from_date.",
                                     "disabled": false
                                 },
@@ -16730,7 +17348,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/reports\/activity?from_date=2927-12-02&to_date=2052-12-13&patient_id=22&encounter_id=7&doctor_id=16"
+                            "raw": "{{baseUrl}}\/api\/v1\/reports\/activity?from_date=6275-12-17&to_date=2053-01-08&patient_id=22&encounter_id=7&doctor_id=16"
                         },
                         "method": "GET",
                         "header": [
@@ -16772,13 +17390,13 @@
                             "query": [
                                 {
                                     "key": "from_date",
-                                    "value": "2927-12-02",
+                                    "value": "6275-12-17",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2052-12-13",
+                                    "value": "2053-01-08",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30. Must be a date after or equal to from_date.",
                                     "disabled": false
                                 },
@@ -16802,12 +17420,12 @@
                                 },
                                 {
                                     "key": "module",
-                                    "value": "encounters",
+                                    "value": "medications",
                                     "description": "",
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/reports\/trend?from_date=2927-12-02&to_date=2052-12-13&patient_id=22&encounter_id=7&doctor_id=16&module=encounters"
+                            "raw": "{{baseUrl}}\/api\/v1\/reports\/trend?from_date=6275-12-17&to_date=2053-01-08&patient_id=22&encounter_id=7&doctor_id=16&module=medications"
                         },
                         "method": "GET",
                         "header": [
@@ -16849,13 +17467,13 @@
                             "query": [
                                 {
                                     "key": "from_date",
-                                    "value": "2927-12-02",
+                                    "value": "6275-12-17",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2052-12-13",
+                                    "value": "2053-01-08",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30. Must be a date after or equal to from_date.",
                                     "disabled": false
                                 },
@@ -16872,7 +17490,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/reports\/inventory?from_date=2927-12-02&to_date=2052-12-13&store_id=22&drug_id=7"
+                            "raw": "{{baseUrl}}\/api\/v1\/reports\/inventory?from_date=6275-12-17&to_date=2053-01-08&store_id=22&drug_id=7"
                         },
                         "method": "GET",
                         "header": [
@@ -16914,13 +17532,13 @@
                             "query": [
                                 {
                                     "key": "from_date",
-                                    "value": "2927-12-02",
+                                    "value": "6275-12-17",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2052-12-13",
+                                    "value": "2053-01-08",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30. Must be a date after or equal to from_date.",
                                     "disabled": false
                                 },
@@ -16949,7 +17567,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/reports\/positions?from_date=2927-12-02&to_date=2052-12-13&store_id=22&drug_id=7&page=66&per_page=17"
+                            "raw": "{{baseUrl}}\/api\/v1\/reports\/positions?from_date=6275-12-17&to_date=2053-01-08&store_id=22&drug_id=7&page=66&per_page=17"
                         },
                         "method": "GET",
                         "header": [
@@ -16991,13 +17609,13 @@
                             "query": [
                                 {
                                     "key": "from_date",
-                                    "value": "2927-12-02",
+                                    "value": "6275-12-17",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2052-12-13",
+                                    "value": "2053-01-08",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30. Must be a date after or equal to from_date.",
                                     "disabled": false
                                 },
@@ -17026,7 +17644,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/reports\/movements?from_date=2927-12-02&to_date=2052-12-13&store_id=22&drug_id=7&page=66&per_page=17"
+                            "raw": "{{baseUrl}}\/api\/v1\/reports\/movements?from_date=6275-12-17&to_date=2053-01-08&store_id=22&drug_id=7&page=66&per_page=17"
                         },
                         "method": "GET",
                         "header": [
@@ -17068,13 +17686,13 @@
                             "query": [
                                 {
                                     "key": "from_date",
-                                    "value": "2927-12-02",
+                                    "value": "6275-12-17",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2052-12-13",
+                                    "value": "2053-01-08",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30. Must be a date after or equal to from_date.",
                                     "disabled": false
                                 },
@@ -17085,7 +17703,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/reports\/billing?from_date=2927-12-02&to_date=2052-12-13&patient_id=22"
+                            "raw": "{{baseUrl}}\/api\/v1\/reports\/billing?from_date=6275-12-17&to_date=2053-01-08&patient_id=22"
                         },
                         "method": "GET",
                         "header": [
@@ -17127,13 +17745,13 @@
                             "query": [
                                 {
                                     "key": "from_date",
-                                    "value": "2927-12-02",
+                                    "value": "6275-12-17",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2052-12-13",
+                                    "value": "2053-01-08",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30. Must be a date after or equal to from_date.",
                                     "disabled": false
                                 },
@@ -17156,7 +17774,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/reports\/accounts?from_date=2927-12-02&to_date=2052-12-13&patient_id=22&page=67&per_page=16"
+                            "raw": "{{baseUrl}}\/api\/v1\/reports\/accounts?from_date=6275-12-17&to_date=2053-01-08&patient_id=22&page=67&per_page=16"
                         },
                         "method": "GET",
                         "header": [
@@ -17198,13 +17816,13 @@
                             "query": [
                                 {
                                     "key": "from_date",
-                                    "value": "2927-12-02",
+                                    "value": "6275-12-17",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30.",
                                     "disabled": false
                                 },
                                 {
                                     "key": "to_date",
-                                    "value": "2052-12-13",
+                                    "value": "2053-01-08",
                                     "description": "Must be a valid date in the format Y-m-d. Must be a date after or equal to 1000-01-02. Must be a date before or equal to 9999-12-30. Must be a date after or equal to from_date.",
                                     "disabled": false
                                 },
@@ -17215,7 +17833,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/reports\/hmo?from_date=2927-12-02&to_date=2052-12-13&patient_id=22"
+                            "raw": "{{baseUrl}}\/api\/v1\/reports\/hmo?from_date=6275-12-17&to_date=2053-01-08&patient_id=22"
                         },
                         "method": "GET",
                         "header": [
@@ -17388,7 +18006,7 @@
                                 },
                                 {
                                     "key": "sort",
-                                    "value": "name",
+                                    "value": "-username",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -17405,7 +18023,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/staff-management?q=b&sort=name&page=22&per_page=7"
+                            "raw": "{{baseUrl}}\/api\/v1\/staff-management?q=b&sort=-username&page=22&per_page=7"
                         },
                         "method": "GET",
                         "header": [
@@ -17776,9 +18394,9 @@
                                 },
                                 {
                                     "key": "active",
-                                    "value": "",
+                                    "value": "1",
                                     "description": "Applies to catalog: units, drugs, packs, suppliers, stores, batches, prices.",
-                                    "disabled": true
+                                    "disabled": false
                                 },
                                 {
                                     "key": "store_id",
@@ -17806,7 +18424,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "cancelled",
+                                    "value": "posted",
                                     "description": "Applies to catalog: units, drugs, packs, suppliers, stores, batches, prices.",
                                     "disabled": false
                                 },
@@ -17829,7 +18447,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/stock\/catalog\/:id?page=1&per_page=22&q=g&active=&store_id=16&drug_id=17&batch_id=15&kind=y&status=rejected&through_id=1&currency=ZMI%24%2FD&code=y",
+                            "raw": "{{baseUrl}}\/api\/v1\/stock\/catalog\/:id?page=1&per_page=22&q=g&active=1&store_id=16&drug_id=17&batch_id=15&kind=y&status=posted&through_id=1&currency=ZMI%24%2FD&code=y",
                             "variable": [
                                 {
                                     "id": "id",
@@ -17981,7 +18599,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "rejected",
+                                    "value": "cancelled",
                                     "description": "Applies to catalog: units, drugs, packs, suppliers, stores, batches, prices.",
                                     "disabled": false
                                 },
@@ -18089,7 +18707,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"reason\":\"b\",\"current_password\":\"n\",\"code\":\"g\",\"name\":\"z\",\"base_unit_id\":17,\"quantity_scale\":5,\"generic_name\":\"y\",\"brand_name\":\"v\",\"strength\":\"d\",\"dosage_form\":\"l\",\"category\":\"j\",\"is_active\":false,\"approval_reference\":\"n\",\"drug_id\":5,\"expected_version\":8,\"base_quantity\":\"hwaykcmyuwpwlvqw\",\"contact_name\":\"r\",\"phone\":\"s\",\"alternate_phone\":\"i\",\"email\":\"pfritsch@example.com\",\"address\":\"c\",\"kind\":\"main\",\"department_id\":17,\"batch_number\":\"l\",\"manufacturer\":\"d\",\"manufactured_on\":\"2026-11-20\",\"expires_on\":\"2026-11-20\",\"currency\":\"ZMI$\\\/D\",\"amount\":\"yvdljnikhwaykcmy\",\"effective_at\":\"2026-11-20T01:48:35.000000Z\"}"
+                            "raw": "{\"reason\":\"b\",\"current_password\":\"n\",\"code\":\"g\",\"name\":\"z\",\"base_unit_id\":17,\"quantity_scale\":5,\"generic_name\":\"y\",\"brand_name\":\"v\",\"strength\":\"d\",\"dosage_form\":\"l\",\"category\":\"j\",\"is_active\":true,\"approval_reference\":\"n\",\"drug_id\":5,\"expected_version\":8,\"base_quantity\":\"hwaykcmyuwpwlvqw\",\"contact_name\":\"r\",\"phone\":\"s\",\"alternate_phone\":\"i\",\"email\":\"pfritsch@example.com\",\"address\":\"c\",\"kind\":\"main\",\"department_id\":17,\"batch_number\":\"l\",\"manufacturer\":\"d\",\"manufactured_on\":\"2026-12-16\",\"expires_on\":\"2026-12-16\",\"currency\":\"ZMI$\\\/D\",\"amount\":\"yvdljnikhwaykcmy\",\"effective_at\":\"2026-12-16T15:29:59.000000Z\"}"
                         },
                         "description": "Route name: api.v1.stock.catalog.store.\n\nRequired permission checks: stock.catalog.view, stock.catalog.manage. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -18170,7 +18788,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"reason\":\"b\",\"current_password\":\"n\",\"version\":7,\"name\":\"z\",\"is_active\":true,\"approval_reference\":\"m\",\"drug_id\":15,\"expected_version\":8,\"base_quantity\":\"vdljnikhwaykcmyu\",\"contact_name\":\"w\",\"phone\":\"p\",\"alternate_phone\":\"w\",\"email\":\"emelie.baumbach@example.net\",\"address\":\"s\",\"batch_number\":\"i\",\"manufacturer\":\"t\",\"manufactured_on\":\"2026-11-20\",\"expires_on\":\"2026-11-20\",\"kind\":\"selling\",\"currency\":\"ZMI$\\\/D\",\"amount\":\"yvdljnikhwaykcmy\",\"effective_at\":\"2026-11-20T01:48:35.000000Z\"}"
+                            "raw": "{\"reason\":\"b\",\"current_password\":\"n\",\"version\":7,\"name\":\"z\",\"is_active\":true,\"approval_reference\":\"m\",\"drug_id\":15,\"expected_version\":8,\"base_quantity\":\"vdljnikhwaykcmyu\",\"contact_name\":\"w\",\"phone\":\"p\",\"alternate_phone\":\"w\",\"email\":\"emelie.baumbach@example.net\",\"address\":\"s\",\"batch_number\":\"i\",\"manufacturer\":\"t\",\"manufactured_on\":\"2026-12-16\",\"expires_on\":\"2026-12-16\",\"kind\":\"cost\",\"currency\":\"ZMI$\\\/D\",\"amount\":\"yvdljnikhwaykcmy\",\"effective_at\":\"2026-12-16T15:29:59.000000Z\"}"
                         },
                         "description": "Route name: api.v1.stock.catalog.update.\n\nRequired permission checks: stock.catalog.view, stock.catalog.manage. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },
@@ -18234,9 +18852,9 @@
                                 },
                                 {
                                     "key": "active",
-                                    "value": "",
+                                    "value": "1",
                                     "description": "",
-                                    "disabled": true
+                                    "disabled": false
                                 },
                                 {
                                     "key": "store_id",
@@ -18264,7 +18882,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "posted",
+                                    "value": "submitted",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -18287,7 +18905,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/stock\/stores\/:stockStore\/access?page=1&per_page=22&q=g&active=&store_id=16&drug_id=17&batch_id=15&kind=y&status=posted&through_id=1&currency=ZMI%24%2FD&code=y",
+                            "raw": "{{baseUrl}}\/api\/v1\/stock\/stores\/:stockStore\/access?page=1&per_page=22&q=g&active=1&store_id=16&drug_id=17&batch_id=15&kind=y&status=submitted&through_id=1&currency=ZMI%24%2FD&code=y",
                             "variable": [
                                 {
                                     "id": "stockStore",
@@ -18385,7 +19003,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "rejected",
+                                    "value": "draft",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -18408,7 +19026,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/stock\/stores\/:stockStore\/access\/:stockStaff\/history?page=1&per_page=22&q=g&active=1&store_id=16&drug_id=17&batch_id=15&kind=y&status=rejected&through_id=1&currency=ZMI%24%2FD&code=y",
+                            "raw": "{{baseUrl}}\/api\/v1\/stock\/stores\/:stockStore\/access\/:stockStaff\/history?page=1&per_page=22&q=g&active=1&store_id=16&drug_id=17&batch_id=15&kind=y&status=draft&through_id=1&currency=ZMI%24%2FD&code=y",
                             "variable": [
                                 {
                                     "id": "stockStore",
@@ -18716,9 +19334,9 @@
                                 },
                                 {
                                     "key": "active",
-                                    "value": "",
+                                    "value": "1",
                                     "description": "",
-                                    "disabled": true
+                                    "disabled": false
                                 },
                                 {
                                     "key": "store_id",
@@ -18746,7 +19364,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "cancelled",
+                                    "value": "submitted",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -18769,7 +19387,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/stock\/balances?page=1&per_page=22&q=g&active=&store_id=16&drug_id=17&batch_id=15&kind=y&status=cancelled&through_id=1&currency=ZMI%24%2FD&code=y"
+                            "raw": "{{baseUrl}}\/api\/v1\/stock\/balances?page=1&per_page=22&q=g&active=1&store_id=16&drug_id=17&batch_id=15&kind=y&status=submitted&through_id=1&currency=ZMI%24%2FD&code=y"
                         },
                         "method": "GET",
                         "header": [
@@ -18859,7 +19477,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "draft",
+                                    "value": "rejected",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -18882,7 +19500,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/stock\/movements?page=1&per_page=22&q=g&active=1&store_id=16&drug_id=17&batch_id=15&kind=y&status=draft&through_id=1&currency=ZMI%24%2FD&code=y"
+                            "raw": "{{baseUrl}}\/api\/v1\/stock\/movements?page=1&per_page=22&q=g&active=&store_id=16&drug_id=17&batch_id=15&kind=y&status=rejected&through_id=1&currency=ZMI%24%2FD&code=y"
                         },
                         "method": "GET",
                         "header": [
@@ -18972,7 +19590,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "rejected",
+                                    "value": "draft",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -18995,7 +19613,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/stock\/reconciliation?page=1&per_page=22&q=g&active=&store_id=16&drug_id=17&batch_id=15&kind=y&status=rejected&through_id=1&currency=ZMI%24%2FD&code=y"
+                            "raw": "{{baseUrl}}\/api\/v1\/stock\/reconciliation?page=1&per_page=22&q=g&active=1&store_id=16&drug_id=17&batch_id=15&kind=y&status=draft&through_id=1&currency=ZMI%24%2FD&code=y"
                         },
                         "method": "GET",
                         "header": [
@@ -19085,7 +19703,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "rejected",
+                                    "value": "cancelled",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -19108,7 +19726,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/stock\/operations?page=1&per_page=22&q=g&active=1&store_id=16&drug_id=17&batch_id=15&kind=y&status=submitted&through_id=1&currency=ZMI%24%2FD&code=y"
+                            "raw": "{{baseUrl}}\/api\/v1\/stock\/operations?page=1&per_page=22&q=g&active=1&store_id=16&drug_id=17&batch_id=15&kind=y&status=cancelled&through_id=1&currency=ZMI%24%2FD&code=y"
                         },
                         "method": "GET",
                         "header": [
@@ -19313,7 +19931,7 @@
                                 },
                                 {
                                     "key": "status",
-                                    "value": "submitted",
+                                    "value": "cancelled",
                                     "description": "",
                                     "disabled": false
                                 },
@@ -19336,7 +19954,7 @@
                                     "disabled": false
                                 }
                             ],
-                            "raw": "{{baseUrl}}\/api\/v1\/stock\/operations\/:stockOperation\/history?page=1&per_page=22&q=g&active=1&store_id=16&drug_id=17&batch_id=15&kind=y&status=rejected&through_id=1&currency=ZMI%24%2FD&code=y",
+                            "raw": "{{baseUrl}}\/api\/v1\/stock\/operations\/:stockOperation\/history?page=1&per_page=22&q=g&active=1&store_id=16&drug_id=17&batch_id=15&kind=y&status=cancelled&through_id=1&currency=ZMI%24%2FD&code=y",
                             "variable": [
                                 {
                                     "id": "stockOperation",
@@ -19415,7 +20033,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"reason\":\"b\",\"current_password\":\"n\",\"version\":7,\"kind\":\"damage\",\"source_store_id\":16,\"destination_store_id\":17,\"source_store_version\":15,\"destination_store_version\":8,\"supplier_id\":1,\"supplier_version\":1,\"invoice_number\":\"l\",\"currency\":\"ZMI$\\\/D\",\"reference\":\"y\",\"items\":[{\"batch_id\":1,\"drug_version\":22,\"pack_id\":7,\"pack_count\":\"zmiyvdljnikhwayk\",\"quantity\":\"cmyuwpwlvqwrsitc\",\"unit_cost\":\"pscqldzsnrwtujwv\",\"source_balance_version\":24}]}"
+                            "raw": "{\"reason\":\"b\",\"current_password\":\"n\",\"version\":7,\"kind\":\"transfer\",\"source_store_id\":16,\"destination_store_id\":17,\"source_store_version\":15,\"destination_store_version\":8,\"supplier_id\":1,\"supplier_version\":1,\"invoice_number\":\"l\",\"currency\":\"ZMI$\\\/D\",\"reference\":\"y\",\"items\":[{\"batch_id\":1,\"drug_version\":22,\"pack_id\":7,\"pack_count\":\"zmiyvdljnikhwayk\",\"quantity\":\"cmyuwpwlvqwrsitc\",\"unit_cost\":\"pscqldzsnrwtujwv\",\"source_balance_version\":24}]}"
                         },
                         "description": "Route name: api.v1.stock.update.\n\nRequired permission checks: stock.view. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
                     },

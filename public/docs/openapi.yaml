@@ -29,6 +29,9 @@ tags:
     name: Admissions
     description: ''
   -
+    name: Attendance
+    description: ''
+  -
     name: 'Audit Events'
     description: ''
   -
@@ -54,6 +57,9 @@ tags:
     description: ''
   -
     name: Files
+    description: ''
+  -
+    name: 'Help Desk'
     description: ''
   -
     name: Hmo
@@ -797,12 +803,12 @@ paths:
           in: query
           name: kind
           description: ''
-          example: entry
+          example: prescription
           required: false
           schema:
             type: string
             description: ''
-            example: entry
+            example: prescription
             enum:
               - vitals
               - entry
@@ -1130,10 +1136,10 @@ paths:
         in: path
         name: patient_id
         description: 'The ID of the patient.'
-        example: architecto
+        example: 16
         required: true
         schema:
-          type: string
+          type: integer
   '/api/v1/patients/{patient_id}/card-history':
     get:
       summary: 'Patients / Records / Cards / Index'
@@ -1199,10 +1205,10 @@ paths:
         in: path
         name: patient_id
         description: 'The ID of the patient.'
-        example: architecto
+        example: 16
         required: true
         schema:
-          type: string
+          type: integer
   '/api/v1/patients/{patient_id}/access-state':
     get:
       summary: 'Patients / Records / Access / Show'
@@ -1268,10 +1274,10 @@ paths:
         in: path
         name: patient_id
         description: 'The ID of the patient.'
-        example: architecto
+        example: 16
         required: true
         schema:
-          type: string
+          type: integer
   '/api/v1/patients/{patient_id}/merge-requests':
     get:
       summary: 'Patients / Records / Merges / Index'
@@ -1337,10 +1343,10 @@ paths:
         in: path
         name: patient_id
         description: 'The ID of the patient.'
-        example: architecto
+        example: 16
         required: true
         schema:
-          type: string
+          type: integer
   '/api/v1/patients/{patient}/flags/{flag}/resolve':
     post:
       summary: 'Patients / Records / Flags / Resolve'
@@ -1482,10 +1488,10 @@ paths:
         in: path
         name: patient
         description: 'The patient.'
-        example: '3642559314232'
+        example: 3642559314232
         required: true
         schema:
-          type: string
+          type: integer
       -
         in: path
         name: flag
@@ -1640,10 +1646,10 @@ paths:
         in: path
         name: patient
         description: 'The patient.'
-        example: '3642559314232'
+        example: 3642559314232
         required: true
         schema:
-          type: string
+          type: integer
   '/api/v1/patients/{patient}/access/restore':
     post:
       summary: 'Patients / Records / Access / Restore'
@@ -1790,10 +1796,10 @@ paths:
         in: path
         name: patient
         description: 'The patient.'
-        example: '3642559314232'
+        example: 3642559314232
         required: true
         schema:
-          type: string
+          type: integer
   '/api/v1/patients/{patient}/card':
     post:
       summary: 'Patients / Records / Cards / Change'
@@ -1949,10 +1955,10 @@ paths:
         in: path
         name: patient
         description: 'The patient.'
-        example: '3642559314232'
+        example: 3642559314232
         required: true
         schema:
-          type: string
+          type: integer
   '/api/v1/patients/{patient}/merge-requests':
     post:
       summary: 'Patients / Records / Merges / Request'
@@ -2109,10 +2115,10 @@ paths:
         in: path
         name: patient
         description: 'The patient.'
-        example: '3642559314232'
+        example: 3642559314232
         required: true
         schema:
-          type: string
+          type: integer
   '/api/v1/patients/{patient}/merge-requests/{mergeRequest}/approve':
     post:
       summary: 'Patients / Records / Merges / Approve'
@@ -2264,10 +2270,10 @@ paths:
         in: path
         name: patient
         description: 'The patient.'
-        example: '3642559314232'
+        example: 3642559314232
         required: true
         schema:
-          type: string
+          type: integer
       -
         in: path
         name: mergeRequest
@@ -2427,10 +2433,10 @@ paths:
         in: path
         name: patient
         description: 'The patient.'
-        example: '3642559314232'
+        example: 3642559314232
         required: true
         schema:
-          type: string
+          type: integer
       -
         in: path
         name: mergeRequest
@@ -2590,10 +2596,10 @@ paths:
         in: path
         name: patient
         description: 'The patient.'
-        example: '3642559314232'
+        example: 3642559314232
         required: true
         schema:
-          type: string
+          type: integer
       -
         in: path
         name: mergeRequest
@@ -3164,7 +3170,7 @@ paths:
                 date_of_birth:
                   type: string
                   description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date before or equal to <code>today</code>.'
-                  example: '2022-12-16'
+                  example: '2023-01-10'
                   nullable: true
                 phone:
                   type: string
@@ -3211,12 +3217,12 @@ paths:
         -
           in: query
           name: insurance_member_number
-          description: 'Exact, case-insensitive match against a recorded HMO member number, including historical coverage. Requires patients.view, billing.view and hmo.view. Matching does not verify current eligibility. Must not be greater than 128 characters.'
+          description: 'Exact, case-insensitive match against an HMO member number from pending registration intake or recorded coverage, including historical coverage. Requires patients.view, billing.view and hmo.view. Matching does not verify current eligibility. Must not be greater than 128 characters.'
           example: SYN-MEMBER-1
           required: false
           schema:
             type: string
-            description: 'Exact, case-insensitive match against a recorded HMO member number, including historical coverage. Requires patients.view, billing.view and hmo.view. Matching does not verify current eligibility. Must not be greater than 128 characters.'
+            description: 'Exact, case-insensitive match against an HMO member number from pending registration intake or recorded coverage, including historical coverage. Requires patients.view, billing.view and hmo.view. Matching does not verify current eligibility. Must not be greater than 128 characters.'
             example: SYN-MEMBER-1
         -
           in: query
@@ -3232,22 +3238,22 @@ paths:
           in: query
           name: date_of_birth
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date before or equal to <code>today</code>.'
-          example: '2022-12-16'
+          example: '2023-01-10'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date before or equal to <code>today</code>.'
-            example: '2022-12-16'
+            example: '2023-01-10'
         -
           in: query
           name: sort
           description: ''
-          example: '-last_name'
+          example: '-created_at'
           required: false
           schema:
             type: string
             description: ''
-            example: '-last_name'
+            example: '-created_at'
             enum:
               - mrn
               - '-mrn'
@@ -3896,7 +3902,7 @@ paths:
                 date_of_birth:
                   type: string
                   description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date before or equal to <code>today</code>.'
-                  example: '2022-12-14'
+                  example: '2023-01-10'
                   nullable: true
                 dob_estimated:
                   type: boolean
@@ -4470,12 +4476,12 @@ paths:
                 date_of_birth:
                   type: string
                   description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date before or equal to <code>today</code>.'
-                  example: '2022-12-14'
+                  example: '2023-01-10'
                   nullable: true
                 dob_estimated:
                   type: boolean
                   description: ''
-                  example: true
+                  example: false
                 email:
                   type: string
                   description: 'Must be a valid email address. Must not be greater than 191 characters.'
@@ -4558,10 +4564,10 @@ paths:
         in: path
         name: id
         description: 'The ID of the patient.'
-        example: architecto
+        example: 16
         required: true
         schema:
-          type: string
+          type: integer
   '/api/v1/appointments/{appointment}/arrive':
     post:
       summary: 'Appointments / Arrive'
@@ -5080,12 +5086,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: cancelled
+          example: attended
           required: false
           schema:
             type: string
             description: ''
-            example: cancelled
+            example: attended
             enum:
               - booked
               - confirmed
@@ -5116,32 +5122,32 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: sort
           description: ''
-          example: created_at
+          example: starts_at
           required: false
           schema:
             type: string
             description: ''
-            example: created_at
+            example: starts_at
             enum:
               - starts_at
               - '-starts_at'
@@ -5285,12 +5291,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: booked
+          example: cancelled
           required: false
           schema:
             type: string
             description: ''
-            example: booked
+            example: cancelled
             enum:
               - booked
               - confirmed
@@ -5321,32 +5327,32 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: sort
           description: ''
-          example: '-created_at'
+          example: '-starts_at'
           required: false
           schema:
             type: string
             description: ''
-            example: '-created_at'
+            example: '-starts_at'
             enum:
               - starts_at
               - '-starts_at'
@@ -5976,7 +5982,7 @@ paths:
                 booking_channel:
                   type: string
                   description: ''
-                  example: 'Social Media'
+                  example: Referral
                   enum:
                     - 'Voice Call'
                     - 'Social Media'
@@ -5987,7 +5993,7 @@ paths:
                 visit_type:
                   type: string
                   description: ''
-                  example: 'Routine Check-Up'
+                  example: 'Family Planning'
                   enum:
                     - 'General Consultation'
                     - 'Surgical Consultation'
@@ -6431,7 +6437,7 @@ paths:
                 booking_channel:
                   type: string
                   description: ''
-                  example: Referral
+                  example: 'Social Media'
                   enum:
                     - 'Voice Call'
                     - 'Social Media'
@@ -6442,7 +6448,7 @@ paths:
                 visit_type:
                   type: string
                   description: ''
-                  example: 'Family Planning'
+                  example: 'Emergency Care Visit'
                   enum:
                     - 'General Consultation'
                     - 'Surgical Consultation'
@@ -6515,12 +6521,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: no_show
+          example: attended
           required: false
           schema:
             type: string
             description: ''
-            example: no_show
+            example: attended
             enum:
               - booked
               - confirmed
@@ -6551,32 +6557,32 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: sort
           description: ''
-          example: '-created_at'
+          example: '-starts_at'
           required: false
           schema:
             type: string
             description: ''
-            example: '-created_at'
+            example: '-starts_at'
             enum:
               - starts_at
               - '-starts_at'
@@ -7578,22 +7584,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: sort
@@ -7736,12 +7742,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: cancelled
+          example: in_progress
           required: false
           schema:
             type: string
             description: ''
-            example: cancelled
+            example: in_progress
             enum:
               - open
               - in_progress
@@ -7751,12 +7757,12 @@ paths:
           in: query
           name: queue
           description: ''
-          example: unassigned
+          example: waiting
           required: false
           schema:
             type: string
             description: ''
-            example: unassigned
+            example: waiting
             enum:
               - unassigned
               - waiting
@@ -7785,12 +7791,12 @@ paths:
           in: query
           name: care_setting
           description: ''
-          example: IPD
+          example: EMERGENCY
           required: false
           schema:
             type: string
             description: ''
-            example: IPD
+            example: EMERGENCY
             enum:
               - OPD
               - IPD
@@ -7799,22 +7805,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: page
@@ -8487,7 +8493,7 @@ paths:
                 care_setting:
                   type: string
                   description: ''
-                  example: OPD
+                  example: IPD
                   enum:
                     - OPD
                     - IPD
@@ -8495,7 +8501,7 @@ paths:
                 visit_type:
                   type: string
                   description: ''
-                  example: 'Follow-Up Appointment'
+                  example: 'Family Planning'
                   enum:
                     - 'General Consultation'
                     - 'Surgical Consultation'
@@ -8733,12 +8739,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: open
+          example: closed
           required: false
           schema:
             type: string
             description: ''
-            example: open
+            example: closed
             enum:
               - open
               - in_progress
@@ -8748,12 +8754,12 @@ paths:
           in: query
           name: queue
           description: ''
-          example: in_progress
+          example: waiting
           required: false
           schema:
             type: string
             description: ''
-            example: in_progress
+            example: waiting
             enum:
               - unassigned
               - waiting
@@ -8782,12 +8788,12 @@ paths:
           in: query
           name: care_setting
           description: ''
-          example: IPD
+          example: EMERGENCY
           required: false
           schema:
             type: string
             description: ''
-            example: IPD
+            example: EMERGENCY
             enum:
               - OPD
               - IPD
@@ -8796,22 +8802,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: page
@@ -8905,12 +8911,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: cancelled
+          example: in_progress
           required: false
           schema:
             type: string
             description: ''
-            example: cancelled
+            example: in_progress
             enum:
               - open
               - in_progress
@@ -8920,12 +8926,12 @@ paths:
           in: query
           name: queue
           description: ''
-          example: unassigned
+          example: in_progress
           required: false
           schema:
             type: string
             description: ''
-            example: unassigned
+            example: in_progress
             enum:
               - unassigned
               - waiting
@@ -8968,22 +8974,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: page
@@ -9340,7 +9346,7 @@ paths:
                 consultation_type:
                   type: string
                   description: ''
-                  example: 'Follow-Up Appointment'
+                  example: 'Routine Check-Up'
                   enum:
                     - 'General Consultation'
                     - 'Surgical Consultation'
@@ -9644,7 +9650,7 @@ paths:
                 consultation_type:
                   type: string
                   description: ''
-                  example: Immunization
+                  example: 'Telehealth Session'
                   enum:
                     - 'General Consultation'
                     - 'Surgical Consultation'
@@ -10585,12 +10591,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: discharged
+          example: discharge_authorized
           required: false
           schema:
             type: string
             description: ''
-            example: discharged
+            example: discharge_authorized
             enum:
               - admitted
               - discharge_authorized
@@ -11002,12 +11008,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: admitted
+          example: discharged
           required: false
           schema:
             type: string
             description: ''
-            example: admitted
+            example: discharged
             enum:
               - admitted
               - discharge_authorized
@@ -11922,7 +11928,7 @@ paths:
                 exit_type:
                   type: string
                   description: ''
-                  example: dama
+                  example: discharge
                   enum:
                     - discharge
                     - referral
@@ -12116,6 +12122,410 @@ paths:
         required: true
         schema:
           type: integer
+  /api/v1/attendance/mine:
+    get:
+      summary: 'Attendance / Mine'
+      operationId: attendanceMine
+      description: 'Route name: api.v1.attendance.mine.'
+      parameters: []
+      responses:
+        401:
+          description: 'No valid staff session'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Please sign in to continue.'
+                  code: unauthenticated
+                properties:
+                  message:
+                    type: string
+                    example: 'Please sign in to continue.'
+                  code:
+                    type: string
+                    example: unauthenticated
+        403:
+          description: 'Permission or workflow access denied'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'You do not have permission to perform this action.'
+                  code: forbidden
+                properties:
+                  message:
+                    type: string
+                    example: 'You do not have permission to perform this action.'
+                  code:
+                    type: string
+                    example: forbidden
+        429:
+          description: 'Rate limited; respect Retry-After'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Too many requests. Please try again later.'
+                  code: too_many_requests
+                properties:
+                  message:
+                    type: string
+                    example: 'Too many requests. Please try again later.'
+                  code:
+                    type: string
+                    example: too_many_requests
+      tags:
+        - Attendance
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                page:
+                  type: integer
+                  description: 'Must be at least 1.'
+                  example: 16
+                from:
+                  type: string
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>.'
+                  example: '2026-12-16'
+                to:
+                  type: string
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>.'
+                  example: '2026-12-16'
+                q:
+                  type: string
+                  description: 'Must not be greater than 100 characters.'
+                  example: 'n'
+                  nullable: true
+      security:
+        -
+          staffSession: []
+  /api/v1/attendance/records:
+    get:
+      summary: 'Attendance / Report'
+      operationId: attendanceReport
+      description: "Route name: api.v1.attendance.report.\n\nRequired permission checks: staff.manage. Record visibility and workflow restrictions also apply."
+      parameters: []
+      responses:
+        401:
+          description: 'No valid staff session'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Please sign in to continue.'
+                  code: unauthenticated
+                properties:
+                  message:
+                    type: string
+                    example: 'Please sign in to continue.'
+                  code:
+                    type: string
+                    example: unauthenticated
+        403:
+          description: 'Permission or workflow access denied'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'You do not have permission to perform this action.'
+                  code: forbidden
+                properties:
+                  message:
+                    type: string
+                    example: 'You do not have permission to perform this action.'
+                  code:
+                    type: string
+                    example: forbidden
+        429:
+          description: 'Rate limited; respect Retry-After'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Too many requests. Please try again later.'
+                  code: too_many_requests
+                properties:
+                  message:
+                    type: string
+                    example: 'Too many requests. Please try again later.'
+                  code:
+                    type: string
+                    example: too_many_requests
+      tags:
+        - Attendance
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                page:
+                  type: integer
+                  description: 'Must be at least 1.'
+                  example: 16
+                from:
+                  type: string
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>.'
+                  example: '2026-12-16'
+                to:
+                  type: string
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>.'
+                  example: '2026-12-16'
+                q:
+                  type: string
+                  description: 'Must not be greater than 100 characters.'
+                  example: 'n'
+                  nullable: true
+      security:
+        -
+          staffSession: []
+  /api/v1/attendance/clock-in:
+    post:
+      summary: 'Attendance / Clock In'
+      operationId: attendanceClockIn
+      description: "Route name: api.v1.attendance.clock-in.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
+      parameters:
+        -
+          in: header
+          name: X-CSRF-TOKEN
+          description: ''
+          example: '{{csrf_token}}'
+          schema:
+            type: string
+        -
+          in: header
+          name: Idempotency-Key
+          description: ''
+          example: '{{idempotency_key}}'
+          schema:
+            type: string
+      responses:
+        401:
+          description: 'No valid staff session'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Please sign in to continue.'
+                  code: unauthenticated
+                properties:
+                  message:
+                    type: string
+                    example: 'Please sign in to continue.'
+                  code:
+                    type: string
+                    example: unauthenticated
+        403:
+          description: 'Permission or workflow access denied'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'You do not have permission to perform this action.'
+                  code: forbidden
+                properties:
+                  message:
+                    type: string
+                    example: 'You do not have permission to perform this action.'
+                  code:
+                    type: string
+                    example: forbidden
+        419:
+          description: 'Missing or expired session/CSRF protection'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Your session has expired. Please sign in again.'
+                  code: session_expired
+                properties:
+                  message:
+                    type: string
+                    example: 'Your session has expired. Please sign in again.'
+                  code:
+                    type: string
+                    example: session_expired
+        422:
+          description: 'Validation error envelope'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'The submitted data is invalid.'
+                  code: validation_failed
+                  errors:
+                    field_name:
+                      - 'Example validation message; actual field names depend on this request.'
+                properties:
+                  message:
+                    type: string
+                    example: 'The submitted data is invalid.'
+                  code:
+                    type: string
+                    example: validation_failed
+                  errors:
+                    type: object
+                    properties:
+                      field_name:
+                        type: array
+                        example:
+                          - 'Example validation message; actual field names depend on this request.'
+                        items:
+                          type: string
+        429:
+          description: 'Rate limited; respect Retry-After'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Too many requests. Please try again later.'
+                  code: too_many_requests
+                properties:
+                  message:
+                    type: string
+                    example: 'Too many requests. Please try again later.'
+                  code:
+                    type: string
+                    example: too_many_requests
+      tags:
+        - Attendance
+      security:
+        -
+          staffSession: []
+  /api/v1/attendance/clock-out:
+    post:
+      summary: 'Attendance / Clock Out'
+      operationId: attendanceClockOut
+      description: "Route name: api.v1.attendance.clock-out.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
+      parameters:
+        -
+          in: header
+          name: X-CSRF-TOKEN
+          description: ''
+          example: '{{csrf_token}}'
+          schema:
+            type: string
+        -
+          in: header
+          name: Idempotency-Key
+          description: ''
+          example: '{{idempotency_key}}'
+          schema:
+            type: string
+      responses:
+        401:
+          description: 'No valid staff session'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Please sign in to continue.'
+                  code: unauthenticated
+                properties:
+                  message:
+                    type: string
+                    example: 'Please sign in to continue.'
+                  code:
+                    type: string
+                    example: unauthenticated
+        403:
+          description: 'Permission or workflow access denied'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'You do not have permission to perform this action.'
+                  code: forbidden
+                properties:
+                  message:
+                    type: string
+                    example: 'You do not have permission to perform this action.'
+                  code:
+                    type: string
+                    example: forbidden
+        419:
+          description: 'Missing or expired session/CSRF protection'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Your session has expired. Please sign in again.'
+                  code: session_expired
+                properties:
+                  message:
+                    type: string
+                    example: 'Your session has expired. Please sign in again.'
+                  code:
+                    type: string
+                    example: session_expired
+        422:
+          description: 'Validation error envelope'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'The submitted data is invalid.'
+                  code: validation_failed
+                  errors:
+                    field_name:
+                      - 'Example validation message; actual field names depend on this request.'
+                properties:
+                  message:
+                    type: string
+                    example: 'The submitted data is invalid.'
+                  code:
+                    type: string
+                    example: validation_failed
+                  errors:
+                    type: object
+                    properties:
+                      field_name:
+                        type: array
+                        example:
+                          - 'Example validation message; actual field names depend on this request.'
+                        items:
+                          type: string
+        429:
+          description: 'Rate limited; respect Retry-After'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Too many requests. Please try again later.'
+                  code: too_many_requests
+                properties:
+                  message:
+                    type: string
+                    example: 'Too many requests. Please try again later.'
+                  code:
+                    type: string
+                    example: too_many_requests
+      tags:
+        - Attendance
+      security:
+        -
+          staffSession: []
   /api/v1/audit-events:
     get:
       summary: 'Audit Events / Index'
@@ -12126,12 +12536,12 @@ paths:
           in: query
           name: action
           description: ''
-          example: investigation.result_attachment_download_authorized
+          example: patient.flag_resolved
           required: false
           schema:
             type: string
             description: ''
-            example: investigation.result_attachment_download_authorized
+            example: patient.flag_resolved
             enum:
               - patient.number_reserved
               - prices.imported
@@ -12175,6 +12585,7 @@ paths:
               - hmo.viewed
               - hmo.csv_downloaded
               - hmo.reconciled
+              - hmo.registration_insurance_viewed
               - billing.service
               - billing.price
               - billing.performed
@@ -12296,6 +12707,14 @@ paths:
               - staff.updated
               - staff.recovery_issued
               - staff.password_reset
+              - attendance.clocked_in
+              - attendance.clocked_out
+              - attendance.viewed
+              - help_desk.message_sent
+              - help_desk.restriction_requested
+              - help_desk.cancelled
+              - help_desk.reviewed
+              - help_desk.viewed
               - role.permission_granted
               - role.permission_revoked
               - auth.login
@@ -12329,12 +12748,12 @@ paths:
           in: query
           name: outcome
           description: ''
-          example: denied
+          example: succeeded
           required: false
           schema:
             type: string
             description: ''
-            example: denied
+            example: succeeded
             enum:
               - succeeded
               - denied
@@ -12343,12 +12762,12 @@ paths:
           in: query
           name: channel
           description: ''
-          example: console
+          example: http
           required: false
           schema:
             type: string
             description: ''
-            example: console
+            example: http
             enum:
               - http
               - console
@@ -12366,13 +12785,15 @@ paths:
           in: query
           name: subject_type
           description: 'This field is required when <code>subject_id</code> is present.'
-          example: notification
+          example: staff_attendance
           required: false
           schema:
             type: string
             description: 'This field is required when <code>subject_id</code> is present.'
-            example: notification
+            example: staff_attendance
             enum:
+              - staff_attendance
+              - help_desk_request
               - business_report
               - reminder
               - notification
@@ -12413,22 +12834,22 @@ paths:
           in: query
           name: from
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: to
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: through_id
@@ -12842,7 +13263,7 @@ paths:
                 category:
                   type: string
                   description: ''
-                  example: ward
+                  example: consultation
                   enum:
                     - consultation
                     - procedure
@@ -13075,7 +13496,7 @@ paths:
                 is_active:
                   type: boolean
                   description: ''
-                  example: true
+                  example: false
                 approval_reference:
                   type: string
                   description: 'Must be at least 5 characters. Must not be greater than 2000 characters.'
@@ -13083,7 +13504,7 @@ paths:
                 effective_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>.'
-                  example: '1275-04-30'
+                  example: '1907-02-20'
               required:
                 - current_password
                 - reason
@@ -13784,7 +14205,7 @@ paths:
                 occurred_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>.'
-                  example: '1275-04-30'
+                  example: '1907-02-20'
                 reference:
                   type: string
                   description: 'Must be at least 1 character. Must not be greater than 128 characters.'
@@ -13973,7 +14394,7 @@ paths:
                       type:
                         type: string
                         description: ''
-                        example: dispense
+                        example: performed
                         enum:
                           - performed
                           - investigation
@@ -14182,11 +14603,11 @@ paths:
                 paid_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>.'
-                  example: '1275-04-30'
+                  example: '1907-02-20'
                 externally_confirmed:
                   type: boolean
                   description: ''
-                  example: false
+                  example: true
                 transaction_details:
                   type: object
                   description: ''
@@ -14877,7 +15298,7 @@ paths:
                 payout_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>.'
-                  example: '1275-04-30'
+                  example: '1898-12-15'
                 payout_method:
                   type: string
                   description: ''
@@ -15347,12 +15768,12 @@ paths:
           in: query
           name: type
           description: ''
-          example: birth
+          example: postnatal
           required: false
           schema:
             type: string
             description: ''
-            example: birth
+            example: postnatal
             enum:
               - antenatal
               - postnatal
@@ -15364,12 +15785,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: active
+          example: completed
           required: false
           schema:
             type: string
             description: ''
-            example: active
+            example: completed
             enum:
               - active
               - completed
@@ -16255,12 +16676,12 @@ paths:
           in: query
           name: type
           description: ''
-          example: family_planning
+          example: antenatal
           required: false
           schema:
             type: string
             description: ''
-            example: family_planning
+            example: antenatal
             enum:
               - antenatal
               - postnatal
@@ -16272,12 +16693,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: active
+          example: completed
           required: false
           schema:
             type: string
             description: ''
-            example: active
+            example: completed
             enum:
               - active
               - completed
@@ -16385,12 +16806,12 @@ paths:
           in: query
           name: type
           description: ''
-          example: postnatal
+          example: delivery
           required: false
           schema:
             type: string
             description: ''
-            example: postnatal
+            example: delivery
             enum:
               - antenatal
               - postnatal
@@ -16638,7 +17059,7 @@ paths:
                 type:
                   type: string
                   description: ''
-                  example: postnatal
+                  example: immunization
                   enum:
                     - antenatal
                     - postnatal
@@ -16750,12 +17171,12 @@ paths:
           in: query
           name: type
           description: ''
-          example: antenatal
+          example: family_planning
           required: false
           schema:
             type: string
             description: ''
-            example: antenatal
+            example: family_planning
             enum:
               - antenatal
               - postnatal
@@ -17039,12 +17460,12 @@ paths:
           in: query
           name: type
           description: ''
-          example: birth
+          example: postnatal
           required: false
           schema:
             type: string
             description: ''
-            example: birth
+            example: postnatal
             enum:
               - antenatal
               - postnatal
@@ -17056,12 +17477,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: completed
+          example: active
           required: false
           schema:
             type: string
             description: ''
-            example: completed
+            example: active
             enum:
               - active
               - completed
@@ -17571,12 +17992,12 @@ paths:
           in: query
           name: kind
           description: ''
-          example: entry
+          example: procedure
           required: false
           schema:
             type: string
             description: ''
-            example: entry
+            example: procedure
             enum:
               - vitals
               - entry
@@ -17584,14 +18005,32 @@ paths:
               - procedure
         -
           in: query
-          name: status
+          name: section
           description: ''
-          example: voided
+          example: nursing_report
           required: false
           schema:
             type: string
             description: ''
-            example: voided
+            example: nursing_report
+            enum:
+              - presenting_complaints
+              - physical_examination
+              - assessment
+              - plan
+              - note
+              - procedure_findings
+              - nursing_report
+        -
+          in: query
+          name: status
+          description: ''
+          example: draft
+          required: false
+          schema:
+            type: string
+            description: ''
+            example: draft
             enum:
               - draft
               - signed
@@ -17680,12 +18119,12 @@ paths:
           in: query
           name: kind
           description: ''
-          example: procedure
+          example: vitals
           required: false
           schema:
             type: string
             description: ''
-            example: procedure
+            example: vitals
             enum:
               - vitals
               - entry
@@ -17693,14 +18132,32 @@ paths:
               - procedure
         -
           in: query
-          name: status
+          name: section
           description: ''
-          example: voided
+          example: plan
           required: false
           schema:
             type: string
             description: ''
-            example: voided
+            example: plan
+            enum:
+              - presenting_complaints
+              - physical_examination
+              - assessment
+              - plan
+              - note
+              - procedure_findings
+              - nursing_report
+        -
+          in: query
+          name: status
+          description: ''
+          example: draft
+          required: false
+          schema:
+            type: string
+            description: ''
+            example: draft
             enum:
               - draft
               - signed
@@ -17907,7 +18364,7 @@ paths:
                 kind:
                   type: string
                   description: ''
-                  example: entry
+                  example: vitals
                   enum:
                     - vitals
                     - entry
@@ -18173,6 +18630,24 @@ paths:
               - entry
               - diagnosis
               - procedure
+        -
+          in: query
+          name: section
+          description: ''
+          example: physical_examination
+          required: false
+          schema:
+            type: string
+            description: ''
+            example: physical_examination
+            enum:
+              - presenting_complaints
+              - physical_examination
+              - assessment
+              - plan
+              - note
+              - procedure_findings
+              - nursing_report
         -
           in: query
           name: status
@@ -18778,22 +19253,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-          example: '2927-12-02'
+          example: '6275-12-17'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-            example: '2927-12-02'
+            example: '6275-12-17'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-          example: '2052-12-13'
+          example: '2053-01-08'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-            example: '2052-12-13'
+            example: '2053-01-08'
       responses:
         401:
           description: 'No valid staff session'
@@ -19019,7 +19494,7 @@ paths:
         in: path
         name: id
         description: 'The ID of the department.'
-        example: 16
+        example: 1
         required: true
         schema:
           type: integer
@@ -19208,7 +19683,7 @@ paths:
                 kind:
                   type: string
                   description: ''
-                  example: result
+                  example: clinical
                   enum:
                     - report
                     - invoice
@@ -19229,7 +19704,7 @@ paths:
                 report_key:
                   type: string
                   description: ''
-                  example: positions
+                  example: accounts
                   enum:
                     - activity
                     - trend
@@ -19838,6 +20313,646 @@ paths:
         required: true
         schema:
           type: string
+  /api/v1/help-desk/mine:
+    get:
+      summary: 'Help Desk / Mine'
+      operationId: helpDeskMine
+      description: 'Route name: api.v1.help-desk.mine.'
+      parameters: []
+      responses:
+        401:
+          description: 'No valid staff session'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Please sign in to continue.'
+                  code: unauthenticated
+                properties:
+                  message:
+                    type: string
+                    example: 'Please sign in to continue.'
+                  code:
+                    type: string
+                    example: unauthenticated
+        403:
+          description: 'Permission or workflow access denied'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'You do not have permission to perform this action.'
+                  code: forbidden
+                properties:
+                  message:
+                    type: string
+                    example: 'You do not have permission to perform this action.'
+                  code:
+                    type: string
+                    example: forbidden
+        429:
+          description: 'Rate limited; respect Retry-After'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Too many requests. Please try again later.'
+                  code: too_many_requests
+                properties:
+                  message:
+                    type: string
+                    example: 'Too many requests. Please try again later.'
+                  code:
+                    type: string
+                    example: too_many_requests
+      tags:
+        - 'Help Desk'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                page:
+                  type: integer
+                  description: 'Must be at least 1.'
+                  example: 16
+                status:
+                  type: string
+                  description: ''
+                  example: null
+      security:
+        -
+          staffSession: []
+  /api/v1/help-desk/queue:
+    get:
+      summary: 'Help Desk / Queue'
+      operationId: helpDeskQueue
+      description: "Route name: api.v1.help-desk.queue.\n\nRequired permission checks: staff.manage. Record visibility and workflow restrictions also apply."
+      parameters: []
+      responses:
+        401:
+          description: 'No valid staff session'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Please sign in to continue.'
+                  code: unauthenticated
+                properties:
+                  message:
+                    type: string
+                    example: 'Please sign in to continue.'
+                  code:
+                    type: string
+                    example: unauthenticated
+        403:
+          description: 'Permission or workflow access denied'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'You do not have permission to perform this action.'
+                  code: forbidden
+                properties:
+                  message:
+                    type: string
+                    example: 'You do not have permission to perform this action.'
+                  code:
+                    type: string
+                    example: forbidden
+        429:
+          description: 'Rate limited; respect Retry-After'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Too many requests. Please try again later.'
+                  code: too_many_requests
+                properties:
+                  message:
+                    type: string
+                    example: 'Too many requests. Please try again later.'
+                  code:
+                    type: string
+                    example: too_many_requests
+      tags:
+        - 'Help Desk'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                page:
+                  type: integer
+                  description: 'Must be at least 1.'
+                  example: 16
+                status:
+                  type: string
+                  description: ''
+                  example: null
+      security:
+        -
+          staffSession: []
+  /api/v1/help-desk/messages:
+    post:
+      summary: 'Help Desk / Message'
+      operationId: helpDeskMessage
+      description: "Route name: api.v1.help-desk.message.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
+      parameters:
+        -
+          in: header
+          name: X-CSRF-TOKEN
+          description: ''
+          example: '{{csrf_token}}'
+          schema:
+            type: string
+        -
+          in: header
+          name: Idempotency-Key
+          description: ''
+          example: '{{idempotency_key}}'
+          schema:
+            type: string
+      responses:
+        401:
+          description: 'No valid staff session'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Please sign in to continue.'
+                  code: unauthenticated
+                properties:
+                  message:
+                    type: string
+                    example: 'Please sign in to continue.'
+                  code:
+                    type: string
+                    example: unauthenticated
+        403:
+          description: 'Permission or workflow access denied'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'You do not have permission to perform this action.'
+                  code: forbidden
+                properties:
+                  message:
+                    type: string
+                    example: 'You do not have permission to perform this action.'
+                  code:
+                    type: string
+                    example: forbidden
+        419:
+          description: 'Missing or expired session/CSRF protection'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Your session has expired. Please sign in again.'
+                  code: session_expired
+                properties:
+                  message:
+                    type: string
+                    example: 'Your session has expired. Please sign in again.'
+                  code:
+                    type: string
+                    example: session_expired
+        422:
+          description: 'Validation error envelope'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'The submitted data is invalid.'
+                  code: validation_failed
+                  errors:
+                    field_name:
+                      - 'Example validation message; actual field names depend on this request.'
+                properties:
+                  message:
+                    type: string
+                    example: 'The submitted data is invalid.'
+                  code:
+                    type: string
+                    example: validation_failed
+                  errors:
+                    type: object
+                    properties:
+                      field_name:
+                        type: array
+                        example:
+                          - 'Example validation message; actual field names depend on this request.'
+                        items:
+                          type: string
+        429:
+          description: 'Rate limited; respect Retry-After'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Too many requests. Please try again later.'
+                  code: too_many_requests
+                properties:
+                  message:
+                    type: string
+                    example: 'Too many requests. Please try again later.'
+                  code:
+                    type: string
+                    example: too_many_requests
+      tags:
+        - 'Help Desk'
+      security:
+        -
+          staffSession: []
+  /api/v1/help-desk/restrictions:
+    post:
+      summary: 'Help Desk / Restriction'
+      operationId: helpDeskRestriction
+      description: "Route name: api.v1.help-desk.restriction.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
+      parameters:
+        -
+          in: header
+          name: X-CSRF-TOKEN
+          description: ''
+          example: '{{csrf_token}}'
+          schema:
+            type: string
+        -
+          in: header
+          name: Idempotency-Key
+          description: ''
+          example: '{{idempotency_key}}'
+          schema:
+            type: string
+      responses:
+        401:
+          description: 'No valid staff session'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Please sign in to continue.'
+                  code: unauthenticated
+                properties:
+                  message:
+                    type: string
+                    example: 'Please sign in to continue.'
+                  code:
+                    type: string
+                    example: unauthenticated
+        403:
+          description: 'Permission or workflow access denied'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'You do not have permission to perform this action.'
+                  code: forbidden
+                properties:
+                  message:
+                    type: string
+                    example: 'You do not have permission to perform this action.'
+                  code:
+                    type: string
+                    example: forbidden
+        419:
+          description: 'Missing or expired session/CSRF protection'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Your session has expired. Please sign in again.'
+                  code: session_expired
+                properties:
+                  message:
+                    type: string
+                    example: 'Your session has expired. Please sign in again.'
+                  code:
+                    type: string
+                    example: session_expired
+        422:
+          description: 'Validation error envelope'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'The submitted data is invalid.'
+                  code: validation_failed
+                  errors:
+                    field_name:
+                      - 'Example validation message; actual field names depend on this request.'
+                properties:
+                  message:
+                    type: string
+                    example: 'The submitted data is invalid.'
+                  code:
+                    type: string
+                    example: validation_failed
+                  errors:
+                    type: object
+                    properties:
+                      field_name:
+                        type: array
+                        example:
+                          - 'Example validation message; actual field names depend on this request.'
+                        items:
+                          type: string
+        429:
+          description: 'Rate limited; respect Retry-After'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Too many requests. Please try again later.'
+                  code: too_many_requests
+                properties:
+                  message:
+                    type: string
+                    example: 'Too many requests. Please try again later.'
+                  code:
+                    type: string
+                    example: too_many_requests
+      tags:
+        - 'Help Desk'
+      security:
+        -
+          staffSession: []
+  '/api/v1/help-desk/{helpDeskRequest}/cancel':
+    post:
+      summary: 'Help Desk / Cancel'
+      operationId: helpDeskCancel
+      description: "Route name: api.v1.help-desk.cancel.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
+      parameters:
+        -
+          in: header
+          name: X-CSRF-TOKEN
+          description: ''
+          example: '{{csrf_token}}'
+          schema:
+            type: string
+        -
+          in: header
+          name: Idempotency-Key
+          description: ''
+          example: '{{idempotency_key}}'
+          schema:
+            type: string
+      responses:
+        401:
+          description: 'No valid staff session'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Please sign in to continue.'
+                  code: unauthenticated
+                properties:
+                  message:
+                    type: string
+                    example: 'Please sign in to continue.'
+                  code:
+                    type: string
+                    example: unauthenticated
+        403:
+          description: 'Permission or workflow access denied'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'You do not have permission to perform this action.'
+                  code: forbidden
+                properties:
+                  message:
+                    type: string
+                    example: 'You do not have permission to perform this action.'
+                  code:
+                    type: string
+                    example: forbidden
+        419:
+          description: 'Missing or expired session/CSRF protection'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Your session has expired. Please sign in again.'
+                  code: session_expired
+                properties:
+                  message:
+                    type: string
+                    example: 'Your session has expired. Please sign in again.'
+                  code:
+                    type: string
+                    example: session_expired
+        422:
+          description: 'Validation error envelope'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'The submitted data is invalid.'
+                  code: validation_failed
+                  errors:
+                    field_name:
+                      - 'Example validation message; actual field names depend on this request.'
+                properties:
+                  message:
+                    type: string
+                    example: 'The submitted data is invalid.'
+                  code:
+                    type: string
+                    example: validation_failed
+                  errors:
+                    type: object
+                    properties:
+                      field_name:
+                        type: array
+                        example:
+                          - 'Example validation message; actual field names depend on this request.'
+                        items:
+                          type: string
+        429:
+          description: 'Rate limited; respect Retry-After'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Too many requests. Please try again later.'
+                  code: too_many_requests
+                properties:
+                  message:
+                    type: string
+                    example: 'Too many requests. Please try again later.'
+                  code:
+                    type: string
+                    example: too_many_requests
+      tags:
+        - 'Help Desk'
+      security:
+        -
+          staffSession: []
+    parameters:
+      -
+        in: path
+        name: helpDeskRequest
+        description: ''
+        example: '564'
+        required: true
+        schema:
+          type: string
+  '/api/v1/help-desk/{helpDeskRequest}/review':
+    post:
+      summary: 'Help Desk / Review'
+      operationId: helpDeskReview
+      description: "Route name: api.v1.help-desk.review.\n\nRequired permission checks: staff.manage. Record visibility and workflow restrictions also apply.\n\nRequires an Idempotency-Key. Reuse the same key and payload for a retry; use a new key for a new intent. Supply the current saved version fields shown below. A reason, password confirmation or independent approval may also be required."
+      parameters:
+        -
+          in: header
+          name: X-CSRF-TOKEN
+          description: ''
+          example: '{{csrf_token}}'
+          schema:
+            type: string
+        -
+          in: header
+          name: Idempotency-Key
+          description: ''
+          example: '{{idempotency_key}}'
+          schema:
+            type: string
+      responses:
+        401:
+          description: 'No valid staff session'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Please sign in to continue.'
+                  code: unauthenticated
+                properties:
+                  message:
+                    type: string
+                    example: 'Please sign in to continue.'
+                  code:
+                    type: string
+                    example: unauthenticated
+        403:
+          description: 'Permission or workflow access denied'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'You do not have permission to perform this action.'
+                  code: forbidden
+                properties:
+                  message:
+                    type: string
+                    example: 'You do not have permission to perform this action.'
+                  code:
+                    type: string
+                    example: forbidden
+        419:
+          description: 'Missing or expired session/CSRF protection'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Your session has expired. Please sign in again.'
+                  code: session_expired
+                properties:
+                  message:
+                    type: string
+                    example: 'Your session has expired. Please sign in again.'
+                  code:
+                    type: string
+                    example: session_expired
+        422:
+          description: 'Validation error envelope'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'The submitted data is invalid.'
+                  code: validation_failed
+                  errors:
+                    field_name:
+                      - 'Example validation message; actual field names depend on this request.'
+                properties:
+                  message:
+                    type: string
+                    example: 'The submitted data is invalid.'
+                  code:
+                    type: string
+                    example: validation_failed
+                  errors:
+                    type: object
+                    properties:
+                      field_name:
+                        type: array
+                        example:
+                          - 'Example validation message; actual field names depend on this request.'
+                        items:
+                          type: string
+        429:
+          description: 'Rate limited; respect Retry-After'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  message: 'Too many requests. Please try again later.'
+                  code: too_many_requests
+                properties:
+                  message:
+                    type: string
+                    example: 'Too many requests. Please try again later.'
+                  code:
+                    type: string
+                    example: too_many_requests
+      tags:
+        - 'Help Desk'
+      security:
+        -
+          staffSession: []
+    parameters:
+      -
+        in: path
+        name: helpDeskRequest
+        description: ''
+        example: '564'
+        required: true
+        schema:
+          type: string
   /api/v1/hmo/options:
     get:
       summary: 'Hmo / Options'
@@ -20113,7 +21228,7 @@ paths:
                 is_active:
                   type: boolean
                   description: ''
-                  example: false
+                  example: true
                 preauth_required:
                   type: boolean
                   description: ''
@@ -20810,7 +21925,7 @@ paths:
                 effective_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>.'
-                  example: '1283-07-05'
+                  example: '1907-02-20'
               required:
                 - current_password
                 - reason
@@ -21118,7 +22233,7 @@ paths:
                 method:
                   type: string
                   description: ''
-                  example: pos
+                  example: other
                   enum:
                     - cash
                     - bank_transfer
@@ -21131,7 +22246,7 @@ paths:
                 received_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>.'
-                  example: '1283-07-05'
+                  example: '1907-02-20'
                 externally_confirmed:
                   type: boolean
                   description: 'Must be accepted.'
@@ -21639,7 +22754,7 @@ paths:
                 preauth_required:
                   type: boolean
                   description: ''
-                  example: false
+                  example: true
                 details:
                   type: object
                   description: ''
@@ -21824,11 +22939,11 @@ paths:
                 is_active:
                   type: boolean
                   description: ''
-                  example: true
+                  example: false
                 preauth_required:
                   type: boolean
                   description: ''
-                  example: false
+                  example: true
                 details:
                   type: object
                   description: ''
@@ -22017,7 +23132,7 @@ paths:
                 outcome:
                   type: string
                   description: ''
-                  example: rejected
+                  example: accepted
                   enum:
                     - accepted
                     - rejected
@@ -22539,11 +23654,11 @@ paths:
                 valid_from:
                   type: string
                   description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-01</code>.'
-                  example: '1283-07-05'
+                  example: '1907-02-20'
                 valid_until:
                   type: string
                   description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-01</code>. Must be a date after or equal to <code>valid_from</code>.'
-                  example: '2052-12-13'
+                  example: '2053-01-08'
                 verification_reference:
                   type: string
                   description: 'Must be at least 5 characters. Must not be greater than 2000 characters.'
@@ -22826,7 +23941,7 @@ paths:
                 status:
                   type: string
                   description: ''
-                  example: approved
+                  example: denied
                   enum:
                     - approved
                     - denied
@@ -22841,15 +23956,15 @@ paths:
                 approved_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>.'
-                  example: '1275-04-30'
+                  example: '1907-02-20'
                 valid_from:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>.'
-                  example: '1275-04-30'
+                  example: '1907-02-20'
                 valid_until:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>. Must be a date after or equal to <code>valid_from</code>.'
-                  example: '2052-12-13'
+                  example: '2053-01-08'
                 externally_verified:
                   type: boolean
                   description: 'Must be accepted.'
@@ -23193,7 +24308,7 @@ paths:
                 submitted_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>.'
-                  example: '1275-04-30'
+                  example: '1907-02-20'
                 externally_submitted:
                   type: boolean
                   description: 'Must be accepted.'
@@ -23533,7 +24648,7 @@ paths:
                 occurred_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>.'
-                  example: '1275-04-30'
+                  example: '1907-02-20'
                 lines:
                   type: array
                   description: ''
@@ -24844,7 +25959,7 @@ paths:
                 submitted_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>.'
-                  example: '1275-04-30'
+                  example: '1907-02-20'
                 externally_submitted:
                   type: boolean
                   description: 'Must be accepted.'
@@ -25017,7 +26132,7 @@ paths:
                 outcome:
                   type: string
                   description: ''
-                  example: rejected
+                  example: accepted
                   enum:
                     - accepted
                     - rejected
@@ -25343,12 +26458,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: voided
+          example: submitted
           required: false
           schema:
             type: string
             description: ''
-            example: voided
+            example: submitted
             enum:
               - draft
               - submitted
@@ -25359,12 +26474,12 @@ paths:
           in: query
           name: current
           description: ''
-          example: false
+          example: true
           required: false
           schema:
             type: boolean
             description: ''
-            example: false
+            example: true
         -
           in: query
           name: page
@@ -25489,12 +26604,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: draft
+          example: voided
           required: false
           schema:
             type: string
             description: ''
-            example: draft
+            example: voided
             enum:
               - draft
               - submitted
@@ -25505,12 +26620,12 @@ paths:
           in: query
           name: current
           description: ''
-          example: false
+          example: true
           required: false
           schema:
             type: boolean
             description: ''
-            example: false
+            example: true
         -
           in: query
           name: page
@@ -26042,12 +27157,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: draft
+          example: voided
           required: false
           schema:
             type: string
             description: ''
-            example: draft
+            example: voided
             enum:
               - draft
               - submitted
@@ -27198,12 +28313,12 @@ paths:
           in: query
           name: department
           description: ''
-          example: laboratory
+          example: radiology
           required: false
           schema:
             type: string
             description: ''
-            example: laboratory
+            example: radiology
             enum:
               - laboratory
               - radiology
@@ -27211,12 +28326,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: collected
+          example: cancelled
           required: false
           schema:
             type: string
             description: ''
-            example: collected
+            example: cancelled
             enum:
               - requested
               - collected
@@ -27240,12 +28355,12 @@ paths:
           in: query
           name: active
           description: ''
-          example: false
+          example: true
           required: false
           schema:
             type: boolean
             description: ''
-            example: false
+            example: true
         -
           in: query
           name: page
@@ -27383,12 +28498,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: completed
+          example: requested
           required: false
           schema:
             type: string
             description: ''
-            example: completed
+            example: requested
             enum:
               - requested
               - collected
@@ -27399,12 +28514,12 @@ paths:
           in: query
           name: priority
           description: ''
-          example: routine
+          example: urgent
           required: false
           schema:
             type: string
             description: ''
-            example: routine
+            example: urgent
             enum:
               - routine
               - urgent
@@ -27412,12 +28527,12 @@ paths:
           in: query
           name: active
           description: ''
-          example: false
+          example: true
           required: false
           schema:
             type: boolean
             description: ''
-            example: false
+            example: true
         -
           in: query
           name: page
@@ -27822,12 +28937,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: processing
+          example: completed
           required: false
           schema:
             type: string
             description: ''
-            example: processing
+            example: completed
             enum:
               - requested
               - collected
@@ -27838,12 +28953,12 @@ paths:
           in: query
           name: priority
           description: ''
-          example: urgent
+          example: routine
           required: false
           schema:
             type: string
             description: ''
-            example: urgent
+            example: routine
             enum:
               - routine
               - urgent
@@ -28591,12 +29706,12 @@ paths:
           in: query
           name: department
           description: ''
-          example: radiology
+          example: laboratory
           required: false
           schema:
             type: string
             description: ''
-            example: radiology
+            example: laboratory
             enum:
               - laboratory
               - radiology
@@ -28773,12 +29888,12 @@ paths:
           in: query
           name: department
           description: ''
-          example: radiology
+          example: laboratory
           required: false
           schema:
             type: string
             description: ''
-            example: radiology
+            example: laboratory
             enum:
               - laboratory
               - radiology
@@ -28982,12 +30097,12 @@ paths:
           in: query
           name: available
           description: ''
-          example: false
+          example: true
           required: false
           schema:
             type: boolean
             description: ''
-            example: false
+            example: true
         -
           in: query
           name: page
@@ -29444,12 +30559,12 @@ paths:
           in: query
           name: active
           description: ''
-          example: true
+          example: false
           required: false
           schema:
             type: boolean
             description: ''
-            example: true
+            example: false
         -
           in: query
           name: available
@@ -30793,7 +31908,7 @@ paths:
                 usable_confirmed:
                   type: boolean
                   description: ''
-                  example: false
+                  example: true
               required:
                 - encounter_version
                 - reason
@@ -31294,7 +32409,7 @@ paths:
                 observed_at:
                   type: string
                   description: 'Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a valid date.'
-                  example: '2026-11-20T01:48:35'
+                  example: '2026-12-16T15:29:59'
               required:
                 - encounter_version
                 - reason
@@ -31464,7 +32579,7 @@ paths:
                 observed_at:
                   type: string
                   description: 'Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a valid date.'
-                  example: '2026-11-20T01:48:35'
+                  example: '2026-12-16T15:29:59'
                 administration_id:
                   type: integer
                   description: 'Must be at least 1. Must not be greater than 999999999999999999.'
@@ -32199,7 +33314,7 @@ paths:
                 snooze_until:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>. Must be a date before or equal to <code>9999-12-31T23:59:59Z</code>.'
-                  example: '3962-03-04'
+                  example: '7307-09-29'
               required:
                 - version
                 - snooze_until
@@ -32285,12 +33400,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: signed
+          example: draft
           required: false
           schema:
             type: string
             description: ''
-            example: signed
+            example: draft
             enum:
               - draft
               - signed
@@ -32299,12 +33414,12 @@ paths:
           in: query
           name: order_status
           description: ''
-          example: completed
+          example: stopped
           required: false
           schema:
             type: string
             description: ''
-            example: completed
+            example: stopped
             enum:
               - active
               - stopped
@@ -33697,12 +34812,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: cancelled
+          example: open
           required: false
           schema:
             type: string
             description: ''
-            example: cancelled
+            example: open
             enum:
               - open
               - in_progress
@@ -33712,12 +34827,12 @@ paths:
           in: query
           name: queue
           description: ''
-          example: unassigned
+          example: in_progress
           required: false
           schema:
             type: string
             description: ''
-            example: unassigned
+            example: in_progress
             enum:
               - unassigned
               - waiting
@@ -33746,12 +34861,12 @@ paths:
           in: query
           name: care_setting
           description: ''
-          example: OPD
+          example: EMERGENCY
           required: false
           schema:
             type: string
             description: ''
-            example: OPD
+            example: EMERGENCY
             enum:
               - OPD
               - IPD
@@ -33760,22 +34875,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-          example: '2026-11-20'
+          example: '2026-12-16'
           required: false
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>.'
-            example: '2026-11-20'
+            example: '2026-12-16'
         -
           in: query
           name: page
@@ -34340,7 +35455,7 @@ paths:
                 is_active:
                   type: boolean
                   description: ''
-                  example: false
+                  example: true
       security:
         -
           staffSession: []
@@ -34477,7 +35592,7 @@ paths:
                 starts_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>. Must be a date before or equal to <code>9999-12-31T23:59:59Z</code>.'
-                  example: '3962-03-04'
+                  example: '7307-09-29'
                 timezone:
                   type: string
                   description: ''
@@ -34487,7 +35602,7 @@ paths:
                 frequency:
                   type: string
                   description: ''
-                  example: weekly
+                  example: daily
                   enum:
                     - once
                     - daily
@@ -34504,7 +35619,7 @@ paths:
                 ends_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>. Must be a date before or equal to <code>9999-12-31T23:59:59Z</code>. Must be a date after or equal to <code>starts_at</code>.'
-                  example: '2052-12-13'
+                  example: '2053-01-08'
                   nullable: true
                 recipient_ids:
                   type: array
@@ -34989,7 +36104,7 @@ paths:
                 starts_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>. Must be a date before or equal to <code>9999-12-31T23:59:59Z</code>.'
-                  example: '3962-03-04'
+                  example: '7307-09-29'
                 timezone:
                   type: string
                   description: ''
@@ -34999,7 +36114,7 @@ paths:
                 frequency:
                   type: string
                   description: ''
-                  example: monthly
+                  example: once
                   enum:
                     - once
                     - daily
@@ -35016,7 +36131,7 @@ paths:
                 ends_at:
                   type: string
                   description: 'Must be a valid date. Must match the regex /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D. Must be a date after or equal to <code>1000-01-01T00:00:00Z</code>. Must be a date before or equal to <code>9999-12-31T23:59:59Z</code>. Must be a date after or equal to <code>starts_at</code>.'
-                  example: '2052-12-13'
+                  example: '2053-01-08'
                   nullable: true
                 recipient_ids:
                   type: array
@@ -35200,22 +36315,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-          example: '2927-12-02'
+          example: '6275-12-17'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-            example: '2927-12-02'
+            example: '6275-12-17'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-          example: '2052-12-13'
+          example: '2053-01-08'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-            example: '2052-12-13'
+            example: '2053-01-08'
       responses:
         401:
           description: 'No valid staff session'
@@ -35280,22 +36395,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-          example: '2927-12-02'
+          example: '6275-12-17'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-            example: '2927-12-02'
+            example: '6275-12-17'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-          example: '2052-12-13'
+          example: '2053-01-08'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-            example: '2052-12-13'
+            example: '2053-01-08'
         -
           in: query
           name: patient_id
@@ -35390,22 +36505,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-          example: '2927-12-02'
+          example: '6275-12-17'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-            example: '2927-12-02'
+            example: '6275-12-17'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-          example: '2052-12-13'
+          example: '2053-01-08'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-            example: '2052-12-13'
+            example: '2053-01-08'
         -
           in: query
           name: patient_id
@@ -35440,12 +36555,12 @@ paths:
           in: query
           name: module
           description: ''
-          example: encounters
+          example: medications
           required: true
           schema:
             type: string
             description: ''
-            example: encounters
+            example: medications
             enum:
               - registry
               - appointments
@@ -35524,22 +36639,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-          example: '2927-12-02'
+          example: '6275-12-17'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-            example: '2927-12-02'
+            example: '6275-12-17'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-          example: '2052-12-13'
+          example: '2053-01-08'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-            example: '2052-12-13'
+            example: '2053-01-08'
         -
           in: query
           name: store_id
@@ -35624,22 +36739,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-          example: '2927-12-02'
+          example: '6275-12-17'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-            example: '2927-12-02'
+            example: '6275-12-17'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-          example: '2052-12-13'
+          example: '2053-01-08'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-            example: '2052-12-13'
+            example: '2053-01-08'
         -
           in: query
           name: store_id
@@ -35744,22 +36859,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-          example: '2927-12-02'
+          example: '6275-12-17'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-            example: '2927-12-02'
+            example: '6275-12-17'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-          example: '2052-12-13'
+          example: '2053-01-08'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-            example: '2052-12-13'
+            example: '2053-01-08'
         -
           in: query
           name: store_id
@@ -35864,22 +36979,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-          example: '2927-12-02'
+          example: '6275-12-17'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-            example: '2927-12-02'
+            example: '6275-12-17'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-          example: '2052-12-13'
+          example: '2053-01-08'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-            example: '2052-12-13'
+            example: '2053-01-08'
         -
           in: query
           name: patient_id
@@ -35954,22 +37069,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-          example: '2927-12-02'
+          example: '6275-12-17'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-            example: '2927-12-02'
+            example: '6275-12-17'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-          example: '2052-12-13'
+          example: '2053-01-08'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-            example: '2052-12-13'
+            example: '2053-01-08'
         -
           in: query
           name: patient_id
@@ -36064,22 +37179,22 @@ paths:
           in: query
           name: from_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-          example: '2927-12-02'
+          example: '6275-12-17'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>.'
-            example: '2927-12-02'
+            example: '6275-12-17'
         -
           in: query
           name: to_date
           description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-          example: '2052-12-13'
+          example: '2053-01-08'
           required: true
           schema:
             type: string
             description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>1000-01-02</code>. Must be a date before or equal to <code>9999-12-30</code>. Must be a date after or equal to <code>from_date</code>.'
-            example: '2052-12-13'
+            example: '2053-01-08'
         -
           in: query
           name: patient_id
@@ -36340,12 +37455,12 @@ paths:
           in: query
           name: sort
           description: ''
-          example: name
+          example: '-username'
           required: false
           schema:
             type: string
             description: ''
-            example: name
+            example: '-username'
             enum:
               - name
               - '-name'
@@ -37124,12 +38239,12 @@ paths:
           in: query
           name: active
           description: 'Applies to catalog: units, drugs, packs, suppliers, stores, batches, prices.'
-          example: false
+          example: true
           required: false
           schema:
             type: boolean
             description: 'Applies to catalog: units, drugs, packs, suppliers, stores, batches, prices.'
-            example: false
+            example: true
         -
           in: query
           name: store_id
@@ -37174,12 +38289,12 @@ paths:
           in: query
           name: status
           description: 'Applies to catalog: units, drugs, packs, suppliers, stores, batches, prices.'
-          example: cancelled
+          example: posted
           required: false
           schema:
             type: string
             description: 'Applies to catalog: units, drugs, packs, suppliers, stores, batches, prices.'
-            example: cancelled
+            example: posted
             enum:
               - draft
               - submitted
@@ -37443,7 +38558,7 @@ paths:
                 is_active:
                   type: boolean
                   description: 'Applies to catalog: drugs, packs, suppliers, stores. Required for: packs.'
-                  example: false
+                  example: true
                 approval_reference:
                   type: string
                   description: 'Applies to catalog: drugs, packs, prices. Required for: drugs, packs, prices. Must be at least 5 characters. Must not be greater than 2000 characters.'
@@ -37509,12 +38624,12 @@ paths:
                 manufactured_on:
                   type: string
                   description: 'Applies to catalog: batches. Must be a valid date in the format <code>Y-m-d</code>.'
-                  example: '2026-11-20'
+                  example: '2026-12-16'
                   nullable: true
                 expires_on:
                   type: string
                   description: 'Applies to catalog: batches. Required for: batches. Must be a valid date in the format <code>Y-m-d</code>.'
-                  example: '2026-11-20'
+                  example: '2026-12-16'
                 currency:
                   type: string
                   description: 'Applies to catalog: prices. Required for: prices. Must match the regex /^[A-Z]{3}$/D.'
@@ -37526,7 +38641,7 @@ paths:
                 effective_at:
                   type: string
                   description: 'Applies to catalog: prices. Must be a valid date in the format <code>Y-m-d\TH:i:s.u\Z</code>.'
-                  example: '2026-11-20T01:48:35.000000Z'
+                  example: '2026-12-16T15:29:59.000000Z'
               required:
                 - reason
                 - current_password
@@ -37795,16 +38910,16 @@ paths:
                 manufactured_on:
                   type: string
                   description: 'Applies to catalog: batches. Must be a valid date in the format <code>Y-m-d</code>.'
-                  example: '2026-11-20'
+                  example: '2026-12-16'
                   nullable: true
                 expires_on:
                   type: string
                   description: 'Applies to catalog: batches. Required for: batches. Must be a valid date in the format <code>Y-m-d</code>.'
-                  example: '2026-11-20'
+                  example: '2026-12-16'
                 kind:
                   type: string
                   description: 'Applies to catalog: prices. Required for: prices.'
-                  example: selling
+                  example: cost
                   enum:
                     - cost
                     - selling
@@ -37819,7 +38934,7 @@ paths:
                 effective_at:
                   type: string
                   description: 'Applies to catalog: prices. Must be a valid date in the format <code>Y-m-d\TH:i:s.u\Z</code>.'
-                  example: '2026-11-20T01:48:35.000000Z'
+                  example: '2026-12-16T15:29:59.000000Z'
               required:
                 - reason
                 - current_password
@@ -37934,12 +39049,12 @@ paths:
           in: query
           name: status
           description: 'Applies to catalog: units, drugs, packs, suppliers, stores, batches, prices.'
-          example: rejected
+          example: cancelled
           required: false
           schema:
             type: string
             description: 'Applies to catalog: units, drugs, packs, suppliers, stores, batches, prices.'
-            example: rejected
+            example: cancelled
             enum:
               - draft
               - submitted
@@ -38087,12 +39202,12 @@ paths:
           in: query
           name: active
           description: ''
-          example: false
+          example: true
           required: false
           schema:
             type: boolean
             description: ''
-            example: false
+            example: true
         -
           in: query
           name: store_id
@@ -38137,12 +39252,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: posted
+          example: submitted
           required: false
           schema:
             type: string
             description: ''
-            example: posted
+            example: submitted
             enum:
               - draft
               - submitted
@@ -38944,12 +40059,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: cancelled
+          example: submitted
           required: false
           schema:
             type: string
             description: ''
-            example: cancelled
+            example: submitted
             enum:
               - draft
               - submitted
@@ -39080,12 +40195,12 @@ paths:
           in: query
           name: active
           description: ''
-          example: true
+          example: false
           required: false
           schema:
             type: boolean
             description: ''
-            example: true
+            example: false
         -
           in: query
           name: store_id
@@ -39266,12 +40381,12 @@ paths:
           in: query
           name: active
           description: ''
-          example: false
+          example: true
           required: false
           schema:
             type: boolean
             description: ''
-            example: false
+            example: true
         -
           in: query
           name: store_id
@@ -39316,12 +40431,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: rejected
+          example: draft
           required: false
           schema:
             type: string
             description: ''
-            example: rejected
+            example: draft
             enum:
               - draft
               - submitted
@@ -39452,12 +40567,12 @@ paths:
           in: query
           name: active
           description: ''
-          example: false
+          example: true
           required: false
           schema:
             type: boolean
             description: ''
-            example: false
+            example: true
         -
           in: query
           name: store_id
@@ -39502,12 +40617,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: rejected
+          example: cancelled
           required: false
           schema:
             type: string
             description: ''
-            example: rejected
+            example: cancelled
             enum:
               - draft
               - submitted
@@ -40029,7 +41144,7 @@ paths:
                 kind:
                   type: string
                   description: ''
-                  example: damage
+                  example: transfer
                   enum:
                     - receipt
                     - opening
@@ -40232,12 +41347,12 @@ paths:
           in: query
           name: status
           description: ''
-          example: submitted
+          example: cancelled
           required: false
           schema:
             type: string
             description: ''
-            example: submitted
+            example: cancelled
             enum:
               - draft
               - submitted

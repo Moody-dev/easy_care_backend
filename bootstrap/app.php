@@ -32,6 +32,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 logger()->error('A staff reminder database operation failed.');
                 return false;
             }
+            if (request()->is('api/v1/attendance/*', 'api/v1/help-desk/*')) {
+                logger()->error('A staff workflow database operation failed.');
+                return false;
+            }
             if (request()->is('api/v1/hmo','api/v1/hmo/*')) { logger()->error('An HMO database operation failed.'); return false; }
             if (request()->is('api/v1/billing', 'api/v1/billing/*')) {
                 logger()->error('A billing database operation failed.');

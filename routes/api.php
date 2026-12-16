@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\StaffDirectoryController;
 use App\Http\Controllers\Api\V1\StaffManagementController;
 use App\Http\Controllers\Api\V1\StaffRecoveryController;
 use App\Http\Controllers\Api\V1\StaffSessionController;
+use App\Http\Controllers\Api\V1\StaffWorkflowController;
 use App\Http\Middleware\EnsureStaffIsActive;
 use App\Http\Middleware\PreventAuthResponseCaching;
 use App\Models\Department;
@@ -36,6 +37,23 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->middleware('throttle:staff-recovery')->name('auth.password.reset');
 
         Route::middleware(['auth:web', EnsureStaffIsActive::class, 'auth.session'])->group(function (): void {
+            Route::prefix('attendance')->name('attendance.')->group(function (): void {
+                Route::get('mine', [StaffWorkflowController::class, 'attendance'])->name('mine');
+                Route::get('records', [StaffWorkflowController::class, 'attendance'])->middleware('can:staff.manage')->name('report');
+                foreach (['clock-in', 'clock-out'] as $action) {
+                    Route::post($action, [StaffWorkflowController::class, 'write'])->middleware('throttle:staff-workflows')->name($action);
+                }
+            });
+            Route::prefix('help-desk')->name('help-desk.')->group(function (): void {
+                Route::get('mine', [StaffWorkflowController::class, 'helpDesk'])->name('mine');
+                Route::get('queue', [StaffWorkflowController::class, 'helpDesk'])->middleware('can:staff.manage')->name('queue');
+                Route::middleware('throttle:staff-workflows')->group(function (): void {
+                    Route::post('messages', [StaffWorkflowController::class, 'write'])->name('message');
+                    Route::post('restrictions', [StaffWorkflowController::class, 'write'])->name('restriction');
+                    Route::post('{helpDeskRequest}/cancel', [StaffWorkflowController::class, 'write'])->whereNumber('helpDeskRequest')->name('cancel');
+                    Route::post('{helpDeskRequest}/review', [StaffWorkflowController::class, 'write'])->whereNumber('helpDeskRequest')->middleware('can:staff.manage')->name('review');
+                });
+            });
             Route::prefix('exports')->name('exports.')->middleware('throttle:exports')->group(function (): void {
                 $controller=\App\Http\Controllers\Api\V1\ExportController::class;
                 Route::get('options',[$controller,'options'])->middleware('can:exports.generate')->name('options');

@@ -46,6 +46,8 @@ class AuditTrail
         'appointment.created', 'appointment.updated', 'appointment.rescheduled', 'appointment.confirmed',
         'appointment.cancelled', 'appointment.no_show', 'appointment.listed', 'appointment.viewed', 'appointment.history_viewed',
         'staff.created', 'staff.updated', 'staff.recovery_issued', 'staff.password_reset',
+        'attendance.clocked_in', 'attendance.clocked_out', 'attendance.viewed',
+        'help_desk.message_sent', 'help_desk.restriction_requested', 'help_desk.cancelled', 'help_desk.reviewed', 'help_desk.viewed',
         'role.permission_granted', 'role.permission_revoked',
         'auth.login', 'auth.logout', 'audit.viewed', 'command.replayed',
         'file.uploaded', 'file.listed', 'file.viewed', 'file.download_authorized', 'file.integrity_checked',
@@ -69,7 +71,7 @@ class AuditTrail
         if (! in_array($action, self::ACTIONS, true)
             || ! in_array($outcome, ['succeeded', 'denied', 'failed'], true)
             || ! in_array($channel, ['http', 'console'], true)
-            || ! in_array($subjectType, ['document_export', 'business_report', 'reminder', 'notification', 'hmo_catalog', 'hmo_account', 'billing_catalog', 'billing_account', 'medication', 'stock_catalog', 'stock_operation', 'staff', 'role', 'audit', 'file', 'patient', 'appointment', 'encounter', 'clinical', 'admission', 'ward', 'bed', 'care_program', 'care_form', 'investigation_test', 'investigation_order', 'investigation_result'], true)) {
+            || ! in_array($subjectType, ['staff_attendance', 'help_desk_request', 'document_export', 'business_report', 'reminder', 'notification', 'hmo_catalog', 'hmo_account', 'billing_catalog', 'billing_account', 'medication', 'stock_catalog', 'stock_operation', 'staff', 'role', 'audit', 'file', 'patient', 'appointment', 'encounter', 'clinical', 'admission', 'ward', 'bed', 'care_program', 'care_form', 'investigation_test', 'investigation_order', 'investigation_result'], true)) {
             throw new InvalidArgumentException('Unknown audit event classification.');
         }
 
