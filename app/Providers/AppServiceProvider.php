@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Policies\DepartmentPolicy;
 use App\Policies\PatientPolicy;
 use App\Policies\UserPolicy;
+use App\Services\StaffWorkflows;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -32,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
         foreach (array_keys(config('authorization.permissions')) as $permission) {
             Gate::define($permission, fn (User $user): bool => $user->hasPermission($permission));
         }
+        Gate::define('attendance.self', fn (User $user): bool => $user->exists && $user->is_active);
+        Gate::define('help-desk.self', fn (User $user): bool => $user->is_active && StaffWorkflows::isDoctor($user));
         Gate::define('reports.discover',fn (User $user): bool => $user->hasPermission('reports.activity')
             || $user->hasPermission('reports.inventory') || $user->hasPermission('reports.billing') || $user->hasPermission('reports.hmo'));
 

@@ -38,19 +38,21 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
         Route::middleware(['auth:web', EnsureStaffIsActive::class, 'auth.session'])->group(function (): void {
             Route::prefix('attendance')->name('attendance.')->group(function (): void {
-                Route::get('mine', [StaffWorkflowController::class, 'attendance'])->name('mine');
+                Route::get('mine', [StaffWorkflowController::class, 'attendance'])->middleware('can:attendance.self')->name('mine');
                 Route::get('records', [StaffWorkflowController::class, 'attendance'])->middleware('can:staff.manage')->name('report');
                 foreach (['clock-in', 'clock-out'] as $action) {
-                    Route::post($action, [StaffWorkflowController::class, 'write'])->middleware('throttle:staff-workflows')->name($action);
+                    Route::post($action, [StaffWorkflowController::class, 'write'])->middleware(['can:attendance.self', 'throttle:staff-workflows'])->name($action);
                 }
             });
             Route::prefix('help-desk')->name('help-desk.')->group(function (): void {
-                Route::get('mine', [StaffWorkflowController::class, 'helpDesk'])->name('mine');
+                Route::get('mine', [StaffWorkflowController::class, 'helpDesk'])->middleware('can:help-desk.self')->name('mine');
                 Route::get('queue', [StaffWorkflowController::class, 'helpDesk'])->middleware('can:staff.manage')->name('queue');
                 Route::middleware('throttle:staff-workflows')->group(function (): void {
-                    Route::post('messages', [StaffWorkflowController::class, 'write'])->name('message');
-                    Route::post('restrictions', [StaffWorkflowController::class, 'write'])->name('restriction');
-                    Route::post('{helpDeskRequest}/cancel', [StaffWorkflowController::class, 'write'])->whereNumber('helpDeskRequest')->name('cancel');
+                    Route::middleware('can:help-desk.self')->group(function (): void {
+                        Route::post('messages', [StaffWorkflowController::class, 'write'])->name('message');
+                        Route::post('restrictions', [StaffWorkflowController::class, 'write'])->name('restriction');
+                        Route::post('{helpDeskRequest}/cancel', [StaffWorkflowController::class, 'write'])->whereNumber('helpDeskRequest')->name('cancel');
+                    });
                     Route::post('{helpDeskRequest}/review', [StaffWorkflowController::class, 'write'])->whereNumber('helpDeskRequest')->middleware('can:staff.manage')->name('review');
                 });
             });
